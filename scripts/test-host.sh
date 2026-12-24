@@ -16,3 +16,6 @@ echo '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  .build/h
 cp=android/app/libs/snakeyaml-2.7.jar:.build/host/json-20240303.jar
 javac --release 17 -cp "$cp" -d .build/host/classes "$root/Profile.java" "$root/YamlImport.java" "$root/SubscriptionInput.java" smoke/YamlImportTest.java
 java -cp ".build/host/classes:$cp" io.github.marcopengsys.tsubasaclient.YamlImportTest
+
+javac --release 17 -cp ".build/host/json-20240303.jar" -d .build/host/classes "$root/HealthSnapshot.java" smoke/HealthSnapshotTest.java
+java -cp ".build/host/classes:.build/host/json-20240303.jar" io.github.marcopengsys.tsubasaclient.HealthSnapshotTest

@@ -6,7 +6,7 @@ When a network drops packets, a fast connection on paper can still feel slow. Ts
 
 **Status:** Early alpha · Android 10+ ARM64 · Windows x64 preview · Noncommercial · Unofficial
 
-> **Android download:** [0.1.0-alpha.4 prerelease](https://github.com/marcopeng-sys/tsubasa-android-client/releases/tag/v0.1.0-alpha.4) · [ARM64 APK](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.4/Tsubasa-Android-Client-0.1.0-alpha.4-arm64.apk) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.4/TSUBASA-ANDROID-CLIENT-0.1.0-alpha.4-SOURCE.zip). Bring your own authorized server. Alpha, not production-ready.
+> **Android download:** [0.1.0-alpha.5 prerelease](https://github.com/marcopeng-sys/tsubasa-android-client/releases/tag/v0.1.0-alpha.5) · [ARM64 APK](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.5/Tsubasa-Android-Client-0.1.0-alpha.5-arm64.apk) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.5/TSUBASA-ANDROID-CLIENT-0.1.0-alpha.5-SOURCE.zip). Bring your own authorized server. Alpha, not production-ready.
 
 ## Windows preview
 
@@ -35,13 +35,13 @@ Windows 10 (1809+) / 11 x64 with .NET Framework 4.7+ and system curl with UnixSo
 | --- | --- |
 | Tsubasa Android client adapter, TCP streams and four transport paths | Alpha source |
 | Local YAML profiles and optional encrypted profile storage | Alpha source |
-| Global plus user-selected app bypass | Signed emulator and ARM64 phone smoke tested |
-| LAN-only or CN/LAN app + IP split (Android 13+) | Experimental; signed emulator verified |
+| Global plus user-selected app bypass | Current signed Android 12L/35 emulator tests verified |
+| LAN-only or CN/LAN app + IP split (Android 13+) | Experimental; current CN/LAN verified; LAN-only previously passed alpha.4 |
 | App-aware internal routing | Experimental; unknown and protected owners proxy |
-| Selected-line latency and transport-quality statistics | Under development |
-| Public signed ARM64 APK and exact corresponding source | Published alpha.4; SHA-256 verified |
+| Selected-line RTT, directional raw path loss and FEC session counters | Alpha.5 published; clean native samples verified |
+| Public signed ARM64 APK and exact corresponding source | Published alpha.5; SHA-256 verified |
 
-This standalone source candidate is `0.1.0-alpha.4` (Tsubasa only). The ARM64 app uses pinned verified upstream native inputs; the independent native source rebuild remains a separate verification item. Global mode is the fresh-install default and is recommended. Android 10–12 support Global and explicit per-app bypass; the optional LAN-only and CN/LAN precise-routing modes require Android 13 or newer. The precise CN/LAN split uses public APNIC IP allocations and Android socket ownership, not authoritative geolocation or domain rules. Protected apps (including ChatGPT), system UIDs, unknown package owners and DNS remain tunneled. It requests Android package visibility solely to resolve local socket ownership; no app inventory is uploaded. Global remains recommended for new installations. An explicitly selected alpha.3 preset migrates on upgrade. Local-only app selection excludes shared UIDs and the VPN app itself; an explicit user choice bypasses the whole VPN for that app. There is no kill switch or always-on guarantee. Optional UDP streams are experimental. Tsubasa transport RTT is not end-to-end application latency. No app telemetry service is included.
+The current Android preview is `0.1.0-alpha.5` (Tsubasa only). The ARM64 app uses pinned verified upstream native inputs; the independent native source rebuild remains a separate verification item. Global mode is the fresh-install default and is recommended. Android 10–12 support Global and explicit per-app bypass; the optional LAN-only and CN/LAN precise-routing modes require Android 13 or newer. The precise CN/LAN split uses public APNIC IP allocations and Android socket ownership, not authoritative geolocation or domain rules. Protected apps (including ChatGPT), system UIDs, unknown package owners and DNS remain tunneled. It requests Android package visibility solely to resolve local socket ownership; no app inventory is uploaded. Global remains recommended for new installations. An explicitly selected alpha.3 preset migrates on upgrade. Local-only app selection excludes shared UIDs and the VPN app itself; an explicit user choice bypasses the whole VPN for that app. There is no kill switch or always-on guarantee. Optional UDP streams are experimental. Tsubasa transport RTT is not end-to-end application latency. Alpha.5 displays each path’s raw upstream/downstream loss estimate (before FEC), the minimum observed tunnel RTT, and FEC recovered/delivered session counts. Missing estimates show —; these are rolling native observations, not application-level residual packet loss. The controlled nonzero induced-loss/FEC combination was not established in the current test; see the [release notes](https://github.com/marcopeng-sys/tsubasa-android-client/releases/tag/v0.1.0-alpha.5) for the verified scope. No app telemetry service is included.
 
 ## Help build it
 
@@ -60,4 +60,4 @@ Thanks to [AFK-in-RL](https://github.com/AFK-in-RL) for Tsubasa and Yamabiko, an
 
 ---
 
-**中文简介：** 一个面向高丢包、非稳定网络的非官方安卓 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。安卓已发布 Alpha.4 预览版，默认 Global，支持自选应用直连，Android 13+ 可选 LAN/CN 分流，欢迎提供脱敏的实际测试反馈、提交问题或 Fork。新增 Windows x64 Alpha.1 独立预览版，支持原生单窗口、托盘、配置导入和核心实时统计；目前仅 Tsubasa / Global，不支持安卓的分流能力。仅限合法授权的网络与非商业用途。
+**中文简介：** 一个面向高丢包、非稳定网络的非官方安卓 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。安卓已发布 Alpha.5 预览版，默认 Global，支持自选应用直连，Android 13+ 可选 LAN/CN 分流，新增四路径上下行原始丢包统计及 FEC 已恢复/已交付计数（并非应用最终丢包率），欢迎提供脱敏的实际测试反馈、提交问题或 Fork。新增 Windows x64 Alpha.1 独立预览版，支持原生单窗口、托盘、配置导入和核心实时统计；目前仅 Tsubasa / Global，不支持安卓的分流能力。仅限合法授权的网络与非商业用途。
