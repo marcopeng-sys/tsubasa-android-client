@@ -1,0 +1,114 @@
+--- a/internal/yamabiko/tunnel.go
++++ b/internal/yamabiko/tunnel.go
+@@ -81,6 +81,8 @@
+ // Tunnel is a running tunnel, as RunTunnel's ready is given it.
+ type Tunnel struct {
+ 	control http.Handler
++	probeCtx context.Context
++	probeOpen func(string)(net.Conn,error)
+ }
+ 
+ // Control asks the control plane as a local program would over HTTP -- GET
+@@ -400,7 +402,11 @@
+ 	log.Printf("yamabiko: the system's adapter: %s/%d mtu %d, %d networks to keep outside (route.split = %q), resolvers %v",
+ 		settings.Address, settings.Prefix, settings.MTU, len(settings.Outside), split, settings.DNS)
+ 	if ready != nil {
+-		ready(settings, &Tunnel{control: newControl(live, live.names, "", nil, outside, desk, stop)})
++		ready(settings, &Tunnel{control: newControl(live, live.names, "", nil, outside, desk, stop),
++			probeCtx: ctx, probeOpen: func(addr string)(net.Conn,error){
++				if !live.StreamsAvailable(){ return nil, relay.ErrNoStreams }
++				return live.OpenStream(addr)
++			}})
+ 	}
+ 
+ 	select {
+--- a/mobile/tunnel.go
++++ b/mobile/tunnel.go
+@@ -210,6 +210,16 @@
+ 	return string(b)
+ }
+ 
++// ProbeTunnel returns a single sanitized path latency and HTTP status. It uses
++// the active native stream, not the application's Android underlay.
++func ProbeTunnel(synthetic bool) (string,error) {
++    tunnel.Lock()
++    run:=tunnel.run
++    tunnel.Unlock()
++    if run==nil{return "",errors.New("PATH_STREAM_UNAVAILABLE")}
++    return run.ProbePath(synthetic)
++}
++
+ // DeriveKeys derives the key of every password a configuration names and
+ // returns them as JSON, each password with its key in base64. A derivation
+ // takes 64 MiB, more than a VPN service may use: the application derives the
+--- /dev/null
++++ b/internal/yamabiko/pathprobe.go
+@@ -0,0 +1,68 @@
++// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
++package yamabiko
++
++import (
++    "bufio"
++    "context"
++    "crypto/tls"
++    "encoding/json"
++    "errors"
++    "io"
++    "net"
++    "net/http"
++    "time"
++)
++
++// ProbePath measures one fresh HTTP exchange through the current tunnel's
++// native stream opener. Never falls back to an ordinary socket. Test=true is
++// only for the controlled emulator fixture in a private CI build.
++func (t *Tunnel) ProbePath(synthetic bool) (string, error) {
++    if t.probeCtx == nil || t.probeOpen == nil {
++        return "", errors.New("PATH_STREAM_UNAVAILABLE")
++    }
++    ctx,cancel := context.WithTimeout(t.probeCtx,9*time.Second)
++    defer cancel()
++    peer, url := "1.1.1.1:443","https://cloudflare-dns.com/cdn-cgi/trace"
++    if synthetic {
++        peer,url="198.18.0.1:18080","http://synthetic/path-probe"
++    }
++    start:=time.Now()
++    c,err:=t.probeOpen(peer)
++    if err!=nil{return "",errors.New("PATH_STREAM_OPEN_FAILED")}
++    defer c.Close()
++    // Native stream SetDeadline only bounds reads. Closure on deadline or
++    // tunnel cancellation unblocks pending writes/reads as well.
++    release:=context.AfterFunc(ctx,func(){_ = c.Close()})
++    defer release()
++    return measurePath(ctx,c,url,synthetic,start)
++}
++
++func measurePath(ctx context.Context, c net.Conn, url string, synthetic bool, start time.Time) (string,error) {
++    if !synthetic {
++        secure:=tls.Client(c,&tls.Config{ServerName:"cloudflare-dns.com",MinVersion:tls.VersionTLS12})
++        if err:=secure.HandshakeContext(ctx);err!=nil{return "",errors.New("PATH_TLS_FAILED")}
++        c=secure
++    }
++    req,err:=http.NewRequestWithContext(ctx,"GET",url,nil)
++    if err!=nil{return "",errors.New("PATH_REQUEST_FAILED")}
++    req.Close=true
++    req.Header.Set("Accept","*/*")
++    // Directly serialize via the chosen stream; do not use http.DefaultClient,
++    // DNS resolution, redirects, proxy env vars, or any ordinary socket.
++    if err=req.Write(c);err!=nil{return "",errors.New("PATH_REQUEST_FAILED")}
++    reader:=bufio.NewReader(io.LimitReader(c,8192))
++    resp,err:=http.ReadResponse(reader,req)
++    if err!=nil{return "",errors.New("PATH_HTTP_RESPONSE_FAILED")}
++    if resp.StatusCode<200||resp.StatusCode>599{return "",errors.New("PATH_HTTP_STATUS")}
++    if synthetic {
++        body,err:=io.ReadAll(io.LimitReader(resp.Body,4097))
++        if err!=nil||len(body)>4096||resp.StatusCode!=200||string(body)!="tsubasa-emulator-tcp"{return "",errors.New("PATH_FIXTURE_MISMATCH")}
++    }
++    // The underlying connection is closed on return, and the production body
++    // is intentionally not consumed (it can contain exit-IP information).
++    if err=ctx.Err();err!=nil{return "",errors.New("PATH_TEST_CANCELLED")}
++    result,err:=json.Marshal(map[string]int64{"http_status":int64(resp.StatusCode),"elapsed_ms":time.Since(start).Milliseconds()})
++    if err!=nil{return "",errors.New("PATH_RESULT_FAILED")}
++    return string(result),nil
++}
++

@@ -26,6 +26,7 @@ public final class TunnelService extends VpnService {
     static volatile String diagnostics=Diagnostics.report("idle","READY",0,"none");
     private final AtomicBoolean stopping=new AtomicBoolean(false), started=new AtomicBoolean(false);
     private volatile ParcelFileDescriptor adapter;
+    private volatile PreciseAdapter precise;
     private static final AtomicBoolean engineBusy = new AtomicBoolean(false);
     static boolean busy(){return engineBusy.get();}
     private static final String CHANNEL="tsubasa";
@@ -68,9 +69,10 @@ public final class TunnelService extends VpnService {
             VpnSetup setup=establishVpn(split,wechat,tun,prefix,dnsList,s.getInt("mtu"),false);
             ParcelFileDescriptor fd=setup.fd;RoutePlan plan=setup.plan;long planMs=setup.planMs,establishMs=setup.establishMs;
             if(stopping.get())return;
-            phase="packet-loop";status="Connected • IPv4 VPN\n"+(split?"CN/LAN direct (IP)":"Global")+ " • "+plan.excluded.size()+" excluded prefixes"+(wechat?"\nWeChat: always direct":"")+"\nUDP streams: "+(udp?"ON (experimental)":"OFF");
+            if(split){precise=new PreciseAdapter(this,fd,s.getInt("mtu"),plan.excluded,dnsList,stopping);precise.startDirect();}
+            phase="packet-loop";status="Connected • IPv4 VPN\n"+(split?"Precise CN/LAN (app + IP)":"Global")+ " • 0 system excluded prefixes"+(wechat?"\nWeChat: always direct":"")+"\nUDP streams: "+(udp?"ON (experimental)":"OFF");
             notifyState("Connected");
-            android.util.Log.i("TsubasaDiag","ROUTE_MODE="+(split?"CN_LAN":"GLOBAL")+" EXCLUDES="+plan.excluded.size()+" PLAN_MS="+planMs+" ESTABLISH_MS="+establishMs+" TOTAL_MS="+(android.os.SystemClock.elapsedRealtime()-startedAt));
+            android.util.Log.i("TsubasaDiag","ROUTE_MODE="+(split?"CN_LAN":"GLOBAL")+" EXCLUDES=0 INTERNAL="+plan.excluded.size()+" PLAN_MS="+planMs+" ESTABLISH_MS="+establishMs+" TOTAL_MS="+(android.os.SystemClock.elapsedRealtime()-startedAt));
             diagnostics=Diagnostics.report("connected","OK",android.os.SystemClock.elapsedRealtime()-startedAt,safeCoreLogs());
             new Thread(this::monitorHealth,"tsubasa-health").start();
             byte[] buffer=new byte[65535];
@@ -79,14 +81,14 @@ public final class TunnelService extends VpnService {
                 poll.revents=0;
                 if(Os.poll(new StructPollfd[]{poll},250)<=0)continue;
                 if((poll.revents&OsConstants.POLLIN)==0)break;
-                try{int n=Os.read(fd.getFileDescriptor(),buffer,0,buffer.length);if(n<0)break;if(n>0)Mobile.inputPacket(Arrays.copyOf(buffer,n));}
+                try{int n=Os.read(fd.getFileDescriptor(),buffer,0,buffer.length);if(n<0)break;if(n>0){if(precise!=null)precise.dispatch(buffer,n);else Mobile.inputPacket(Arrays.copyOf(buffer,n));}}
                 catch(ErrnoException e){if(e.errno!=OsConstants.EAGAIN&&e.errno!=OsConstants.EINTR)throw e;}
             }
             if(!stopping.get()){status="Connection failed: packet loop ended";diagnostics=Diagnostics.report(phase,"CORE_OR_TUN_ENDED",android.os.SystemClock.elapsedRealtime()-startedAt,safeCoreLogs());}
         }catch(Exception e){
             if(!stopping.get()){status="Connection failed: "+phase+" / "+Diagnostics.category(e);diagnostics=Diagnostics.report(phase,Diagnostics.category(e),android.os.SystemClock.elapsedRealtime()-startedAt,safeCoreLogs());}
         }finally{
-            stopping.set(true);closeAdapter();
+            stopping.set(true);closePrecise();closeAdapter();
             android.util.Log.i("TsubasaDiag","STOP_NATIVE_BEGIN");
             try { Mobile.stopTunnel(); android.util.Log.i("TsubasaDiag","STOP_NATIVE_DONE"); }
             catch(RuntimeException e){status="Connection failed: native stop";diagnostics=Diagnostics.report("native-stop",Diagnostics.category(e),android.os.SystemClock.elapsedRealtime()-startedAt,"none");android.util.Log.i("TsubasaDiag","STOP_NATIVE_ERROR");}
@@ -108,21 +110,7 @@ public final class TunnelService extends VpnService {
             
             Builder b=new Builder().setSession("Tsubasa Client").setMtu(mtu).setBlocking(blocking)
                     .addAddress(tun,prefix).addRoute("0.0.0.0",0);
-            if(split){
-                if(android.os.Build.VERSION.SDK_INT<RoutePlan.MIN_SPLIT_API)throw new IOException("Invalid split Android API");
-                int installed=0;
-                for(String excluded:plan.excluded){
-                    RoutePlan.Range r=RoutePlan.cidr(excluded);long a=r.lo;
-                    byte[] address={(byte)(a>>>24),(byte)(a>>>16),(byte)(a>>>8),(byte)a};
-                    int bits=Integer.parseInt(excluded.substring(excluded.indexOf('/')+1));
-                    try{b.excludeRoute(new android.net.IpPrefix(java.net.InetAddress.getByAddress(address),bits));installed++;}
-                    catch(IllegalArgumentException e){android.util.Log.i("TsubasaDiag","ROUTE_EXCLUDE_REJECT_INDEX="+installed+" PREFIX_LENGTH="+bits);throw e;}
-                }
-                // Forced tunnel DNS and connected inner network explicitly win; excluded set is already carved.
-                RoutePlan.Range subnet=RoutePlan.cidr(tun+"/"+prefix);
-                b.addRoute(RoutePlan.format(subnet.lo),prefix);
-                for(String resolver:dnsList)b.addRoute(resolver,32);
-            }
+            // Full device route except explicitly bypassed apps. Internal policy classifies flows.
             long planMs=android.os.SystemClock.elapsedRealtime()-planStart;
             // All transport and intentional direct sockets originate in our own app.
             // Excluding only this app avoids recursing its sockets into the VPN.
@@ -143,7 +131,7 @@ public final class TunnelService extends VpnService {
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Intent stop=new Intent(this,TunnelService.class).setAction("disconnect").putExtra("origin","notification");
         PendingIntent stopPending=PendingIntent.getService(this,1,stop,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        String text=state+" · "+(activeSplit?"CN/LAN direct":"Global")+(activeWechat?" · WeChat direct":"")+(activeUdp?" · UDP streams":"");
+        String text=state+" · "+(activeSplit?"Precise CN/LAN":"Global")+(activeWechat?" · WeChat direct":"")+(activeUdp?" · UDP streams":"");
         return new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification_wing).setContentTitle("Tsubasa Client").setContentText(text).setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Disconnect",stopPending).build()).build();
     }
@@ -211,6 +199,7 @@ public final class TunnelService extends VpnService {
         }
     }
     private static String safeCoreLogs(){try{return Diagnostics.logFlags(Mobile.logs());}catch(Exception ignored){return "unavailable";}}
+    private void closePrecise(){PreciseAdapter p=precise;precise=null;if(p!=null)try{p.close();}catch(Exception e){android.util.Log.i("TsubasaDiag","PRECISE_CLOSE_ERROR");}}
     private synchronized void closeAdapter(){
         ParcelFileDescriptor p=adapter;adapter=null;
         if(p!=null)try{p.close();android.util.Log.i("TsubasaDiag","STOP_TUN_CLOSED");}catch(IOException ignored){android.util.Log.i("TsubasaDiag","STOP_TUN_CLOSE_ERROR");}

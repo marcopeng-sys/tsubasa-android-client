@@ -201,16 +201,18 @@ public final class MainActivity extends Activity {
         LinearLayout routing=card(box,SURFACE,BORDER);section(routing,"Routing","Changes take effect on the next connection.");
         RadioGroup modes=new RadioGroup(this);modes.setOrientation(RadioGroup.VERTICAL);
         globalMode=new RadioButton(this);globalMode.setId(View.generateViewId());globalMode.setText("Global");styleCheck(globalMode);modes.addView(globalMode);
-        splitMode=new RadioButton(this);splitMode.setId(View.generateViewId());splitMode.setText("CN/LAN direct (experimental)");styleCheck(splitMode);modes.addView(splitMode);
+        splitMode=new RadioButton(this);splitMode.setId(View.generateViewId());splitMode.setText("Precise CN/LAN (experimental)");styleCheck(splitMode);modes.addView(splitMode);
         boolean supported=android.os.Build.VERSION.SDK_INT>=RoutePlan.MIN_SPLIT_API;
         splitMode.setEnabled(supported);
-        modes.check(supported&&getPreferences(MODE_PRIVATE).getBoolean("cnSplit",false)?splitMode.getId():globalMode.getId());
+        android.content.SharedPreferences routePrefs=getPreferences(MODE_PRIVATE);
+        if(!routePrefs.getBoolean("preciseRoutingV3Seen",false)){routePrefs.edit().putBoolean("cnSplit",false).putBoolean("preciseRoutingV3Seen",true).apply();}
+        modes.check(supported&&routePrefs.getBoolean("cnSplit",false)?splitMode.getId():globalMode.getId());
         add(routing,modes,4);
         wechatDirect=new CheckBox(this);wechatDirect.setText("WeChat always direct");styleCheck(wechatDirect);add(routing,wechatDirect,0);
         wechatNote=text("",12,MUTED,false);add(routing,wechatNote,0);
         wechatDirect.setOnCheckedChangeListener((v,checked)->{if(!syncingWechat)getPreferences(MODE_PRIVATE).edit().putBoolean("wechatDirectIndependent",checked).apply();});
         modes.setOnCheckedChangeListener((g,id)->{getPreferences(MODE_PRIVATE).edit().putBoolean("cnSplit",id==splitMode.getId()).apply();updateWechat();});updateWechat();
-        add(routing,text(supported?"Global recommended. Experimental CN/LAN routes by IP allocation, not domain; some app features may fail. DNS tunneled.":"Global recommended. CN/LAN split requires Android 13+.",12,MUTED,false),8);
+        add(routing,text(supported?"Global recommended. Precise CN/LAN uses app ownership and IP allocation. ChatGPT and unknown owners stay tunneled. DNS stays tunneled.":"Global recommended. CN/LAN split requires Android 13+.",12,MUTED,false),8);
 
         LinearLayout settings=card(box,SURFACE,BORDER);
         section(settings,"Connection details","Enter your own authorized Tsubasa server settings.");

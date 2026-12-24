@@ -28,3 +28,5 @@ No standalone NOTICE file was returned for btree or gVisor at the exact public r
 - Publish actual native source pins, module lock, verified cached AAR SHA256 and exact build instructions so users can fetch corresponding source from upstream. The independent source rebuild can be repeated with the pinned recipe. Do not claim byte-identical reproducibility without a fresh run.
 - The first standalone binary must use a dedicated public signer, verified APK signature and explicit owner approval of release. No existing personal signing material or server endpoints are part of this project.
 - Verify the actual APK contains only the intended native library and no mixed-engine code. Public binary release is an alpha, not a privacy/no-leak or security-audit claim.
+
+The standalone alpha.3 binding includes the original PolyForm-licensed direct-stack and path-probe extensions in native-patches. They use the same pinned Yamabiko/netstack and Go dependencies; no sing-box or HEV executable is linked or bundled.

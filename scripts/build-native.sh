@@ -6,6 +6,7 @@ cd "$root"
 export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/28.2.13676358}"
 export GOTOOLCHAIN=local
+export GOFLAGS=-trimpath
 test "$("$GO27" version | awk '{print $3}')" = go1.27.3
 test "$(basename "$ANDROID_NDK_HOME")" = 28.2.13676358
 test -f "$ANDROID_NDK_HOME/source.properties"
@@ -29,6 +30,10 @@ fetch_pin "$base/yamabiko" https://github.com/AFK-in-RL/yamabiko.git 90e58af1849
   git diff --quiet -- . ':!go.mod' ':!go.sum'
   cp "$root/native-lock/yamabiko.go.mod" go.mod
   cp "$root/native-lock/yamabiko.go.sum" go.sum
+  cp "$root/native-patches/direct.go" mobile/precise_direct.go
+  git apply "$root/native-patches/path-probe.patch"
+  cp "$root/native-patches/pathprobe_test.go" internal/yamabiko/pathprobe_test.go
+  "$(dirname "$GO27")/gofmt" -w mobile/precise_direct.go mobile/tunnel.go internal/yamabiko/pathprobe.go internal/yamabiko/tunnel.go
   "$GO27" mod download
   "$GO27" mod verify
   export PATH="$(dirname "$GO27"):$root/.build/bin:$PATH" GOBIN="$root/.build/bin"
@@ -36,7 +41,7 @@ fetch_pin "$base/yamabiko" https://github.com/AFK-in-RL/yamabiko.git 90e58af1849
   "$GO27" install golang.org/x/mobile/cmd/gobind@v0.0.0-20261210021432-8278c22f72ca
   "$GO27" list -m all > "$root/.build/evidence/yamabiko-modules.txt"
   "$root/.build/bin/gomobile" init
-  "$root/.build/bin/gomobile" bind -target=android/arm64,android/amd64 -androidapi=26 -o "$root/android/app/libs/yamabiko.aar" ./mobile
+  "$root/.build/bin/gomobile" bind -trimpath -target=android/arm64,android/amd64 -androidapi=26 -o "$root/android/app/libs/yamabiko.aar" ./mobile
   cmp go.mod "$root/native-lock/yamabiko.go.mod"
   cmp go.sum "$root/native-lock/yamabiko.go.sum"
 )

@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 mkdir -p .build/host/classes
 root=android/app/src/main/java/io/github/marcopengsys/tsubasaclient
 javac --release 17 -d .build/host/classes "$root/Toml.java" smoke/TomlTest.java "$root/RoutePlan.java" smoke/RoutePlanTest.java
+javac --release 17 -cp .build/host/classes -d .build/host/classes "$root/PrecisePolicy.java" smoke/PrecisePolicyTest.java
+java -cp .build/host/classes io.github.marcopengsys.tsubasaclient.PrecisePolicyTest
 java -cp .build/host/classes io.github.marcopengsys.tsubasaclient.TomlTest
 java -cp .build/host/classes io.github.marcopengsys.tsubasaclient.RoutePlanTest android/app/src/main/assets/cn-ipv4-apnic-20261224.txt
 # Host-only org.json artifact; never bundled. Verify upstream digest.
