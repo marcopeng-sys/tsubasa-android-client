@@ -24,6 +24,20 @@ An independent Tsubasa-only OpenWrt 24.10 opkg package wraps the pinned official
 
 ARM64 `aarch64_cortex-a53` is the target package; the x86_64 IPK is for testing only. Actual isolated OpenWrt 24.10.1 x86 VM tested install/start/SOCKS TCP transfer/stop/uninstall; ARM static ELF and package structure verified. Physical ARM64 router and optional Nikki/Mihomo chaining are **not yet verified**. Optional UDP streams are experimental. The standalone source ZIP includes the scoped CI recipe; its nested copy in this multi-platform repo does not trigger a workflow. Noncommercial, source-available only.
 
+## Screenshots
+
+Actual client screenshots from controlled synthetic tests, cropped to remove the Windows desktop and Android status bar. No private server details, accounts, credentials, or production performance claims.
+
+<p align="center">
+  <img src="docs/images/android-alpha5-controlled.png" width="290" alt="Android alpha.5 connected in a controlled emulator test with four active paths and live transport statistics">
+  <br><sub><strong>Android alpha.5.</strong> API 35 emulator and synthetic test link; four active paths and actual observed transport counters. Not an internet speed benchmark.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/windows-alpha1-controlled.png" width="680" alt="Windows alpha.1 native single-window dashboard with a synthetic imported profile and disconnected state">
+  <br><sub><strong>Windows alpha.1.</strong> Actual Windows test of the released executable after a synthetic local profile import; disconnected, so live measurements correctly remain unavailable.</sub>
+</p>
+
 ## What makes this different?
 
 - **Built for packet loss:** Tsubasa's forward error correction and multipath transport aim to keep connections moving when a link is unreliable. This costs some extra bandwidth and CPU, especially on lossy paths.
