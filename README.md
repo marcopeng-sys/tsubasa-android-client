@@ -24,6 +24,16 @@ An independent Tsubasa-only OpenWrt 24.10 opkg package wraps the pinned official
 
 ARM64 `aarch64_cortex-a53` is the target package; the x86_64 IPK is for testing only. Actual isolated OpenWrt 24.10.1 x86 VM tested install/start/SOCKS TCP transfer/stop/uninstall; ARM static ELF and package structure verified. Physical ARM64 router and optional Nikki/Mihomo chaining are **not yet verified**. Optional UDP streams are experimental. The standalone source ZIP includes the scoped CI recipe; its nested copy in this multi-platform repo does not trigger a workflow. Noncommercial, source-available only.
 
+## Create your Tsubasa profile YAML (offline)
+
+**[Download the offline HTML profile builder](https://raw.githubusercontent.com/marcopeng-sys/tsubasa-client/main/tools/offline-profile-builder/tsubasa-profile-builder.html)** · [View file / Download raw](tools/offline-profile-builder/tsubasa-profile-builder.html) · [Quick start and bilingual AI prompts](tools/offline-profile-builder/QUICKSTART.md)
+
+Save the HTML file locally (use **Download raw file** or **Save link as** if the browser shows code), then open it in your browser. No web service, account, network requests, or telemetry are required. It formats parameters already assigned by your authorized Tsubasa server; it does not provision a server, create working credentials, assign addresses, or test connectivity. The preview hides passwords; the downloaded YAML contains plaintext credentials, so keep it private.
+
+- **Android and Windows:** import the generated local YAML. The Windows alpha.1 standalone client uses the same tested profile schema.
+- **OpenWrt:** configure the authorized values manually using UCI and the root-only PSK file; the current IPK does **not** import this YAML directly.
+- Optional copyable [English AI prompt](tools/offline-profile-builder/QUICKSTART.md#copyable-english-prompt) and [中文提示词](tools/offline-profile-builder/QUICKSTART.md#可复制中文提示词). Use placeholders in cloud AI and replace private values locally.
+
 ## Screenshots
 
 Actual client screenshots from controlled synthetic tests, cropped to remove the Windows desktop and Android status bar. No private server details, accounts, credentials, or production performance claims.

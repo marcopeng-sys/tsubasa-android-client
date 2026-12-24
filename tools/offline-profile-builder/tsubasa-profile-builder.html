@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none';">
+<title>Tsubasa · Offline profile builder</title>
+<style>
+:root{color-scheme:light;--ink:#142d45;--muted:#52677b;--border:#d5e1e9;--surface:#fff;--teal:#08796c;--bg:#f0f5f8;--dark:#142d45;--warn:#86551e}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:980px;margin:auto;padding:24px 16px 64px}header{background:var(--dark);color:#fff;padding:28px;border-radius:18px;margin-bottom:18px}
+.kicker{color:#9feade;text-transform:uppercase;letter-spacing:.13em;font-size:12px;font-weight:700}h1{font-size:clamp(27px,5vw,42px);line-height:1.1;margin:.5em 0 .3em}
+h2{font-size:24px;margin:0 0 10px}h3{font-size:18px;margin:0}.lead{margin:0;color:#dceaf2}section{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;margin:14px 0}
+.notice{border-left:4px solid var(--teal);padding:10px 14px;background:#e8f5f2;border-radius:8px;margin:12px 0}.warn{border-left-color:#a66520;background:#fff4e5;color:#694016}
+small,.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.full{grid-column:1/-1}label{display:block;font-weight:650;font-size:14px;margin-bottom:4px}
+input:not([type=checkbox]){width:100%;background:#f9fcfe;border:1px solid #a9bccb;border-radius:8px;padding:11px 12px;color:var(--ink);font:inherit}
+input:focus,button:focus-visible{outline:3px solid #76d5c9;outline-offset:2px}.row{border:1px solid var(--border);border-radius:13px;padding:16px;margin:14px 0;background:#fefeff}
+.rowhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button{border-radius:9px;border:1px solid #bdcdd7;background:white;color:var(--ink);font:inherit;font-weight:650;padding:10px 15px;cursor:pointer}button.primary{background:var(--teal);border-color:var(--teal);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}button.remove{font-size:13px;padding:7px 10px;color:#9b2739}
+.pw{display:flex;gap:6px}.pw button{padding:9px 12px;font-size:13px}.check{display:flex;gap:8px;align-items:flex-start}.check label{font-weight:500}
+pre{white-space:pre-wrap;word-break:break-word;overflow:auto;color:#e5f2fc;background:#122a3e;border-radius:10px;padding:16px;font-size:13px;line-height:1.65;max-height:430px}.prompt{background:#eef3f7;color:var(--ink);max-height:none}
+ul,ol{padding-left:24px}li{margin:6px 0}#validation p{margin:4px 0}#validation .error{color:#9b2739}#validation .warning{color:#86551e}#validation .ok{color:var(--teal);font-weight:650}
+code{font-size:.92em;word-break:break-word}details{margin:14px 0}summary{cursor:pointer;font-weight:700}.footer{font-size:13px;color:var(--muted);margin-top:10px}
+@media(max-width:620px){.grid{grid-template-columns:1fr}header,section{padding:17px}.full{grid-column:auto}.row{padding:12px}.actions button{flex:1 1 auto}}
+</style></head><body><main>
+<header><div class="kicker">Tsubasa · Local tool / v1 draft</div><h1>Build your own profile YAML</h1><p class="lead">One file. Your authorized server. No upload, no account, no tracking.</p></header>
+<section><h2>1. Enter peer parameters</h2><p class="muted">Use actual values assigned by your own Tsubasa server administrator. Each row is an independent saved node; each simultaneous device needs its own permitted tunnel address.</p>
+<div class="notice">Everything stays in this browser tab. The preview hides passwords. A downloaded YAML contains the real password in plaintext: keep it private.</div>
+<div id="rows"></div><div class="actions"><button id="add" type="button">+ Add profile</button><button id="example" type="button">Documentation example</button><button id="clear" type="button">Clear all</button></div>
+<div id="validation" role="status" aria-live="polite"></div></section>
+<section><h2>2. Preview and export</h2><p class="muted">The redacted preview is deliberately unusable for login. Click Download to explicitly create the real file on your device.</p>
+<pre id="preview" aria-label="Redacted YAML preview">Complete the fields above.</pre>
+<div class="actions"><button class="primary" id="download" type="button" disabled>Download private YAML</button></div><p id="exportStatus" class="muted" role="status"></p>
+</section>
+<section><h2>3. Quick start</h2><ol>
+<li><strong>Get authorized server parameters.</strong> From your own upstream Tsubasa exit configuration, read the reachable IPv4 address or DNS hostname, UDP listener port, and assigned peer. Use the peer's own password exactly (do not trim spaces). In multi-client mode, the address in <code>peers.toml</code> identifies the permitted client IP; obtain the correct prefix from the exit's <code>tun-addr</code> network. Obtain an IPv4 DNS resolver that really works through that exit; do not assume the tunnel gateway is a DNS server.</li>
+<li><strong>Provision first, format second.</strong> The upstream server must already authorize that peer and its tunnel address. The app's Tsubasa configuration expects the matching FEC and TLS-obfuscation settings, TCP streams enabled on the upstream exit, and IPv4. Ask your administrator to confirm the service and firewall on your own server. This page cannot create accounts, open ports, generate a usable server-side password, or allocate an address.</li>
+<li><strong>Enter one row per independent peer.</strong> Do not share an assigned IPv4 between simultaneous devices. The generator detects duplicated addresses on the same hostname and port, but cannot resolve aliases or check your server assignments. Keep UDP streams off unless your supported server/client configuration needs the experimental mode.</li>
+<li><strong>Download locally.</strong> The private YAML is compatible with the Android Tsubasa-only inline profile schema and the Windows Personal P5 parser when fields pass validation. In Android tap <b>Import YAML file</b>, review and save compatible nodes, then select one from <b>Imported profiles</b>. In Windows P5 use its local YAML import. Review the selected node before connecting; actual reachability still depends on your server. Always start with a known-good profile and keep a fallback.</li>
+<li><strong>OpenWrt:</strong> the current private IPK candidate does not directly import this YAML; it uses UCI plus a root-only PSK file and supports a narrower 64-hex IPv4 profile. Do not paste this file into Nikki/Mihomo; <code>type: tsubasa</code> is a client-specific schema, not a standard Clash proxy type. No IPK YAML compatibility is claimed.</li></ol>
+<div class="notice warn">Treat exported YAML like a password file. Do not upload it to a public repository, paste it into chat, attach it to an untrusted message, or leave it in a shared Downloads folder. Remove temporary copies when no longer needed.</div>
+<details><summary>Official upstream references (open separately if online)</summary>
+<p>Yamabiko 310.34 README (pinned source): <code>https://github.com/AFK-in-RL/yamabiko/blob/90e58af184911a80f76281f2c586c2ca544f3592/README.md</code></p>
+<p>Tsubasa v1.310.34 exit and peer examples (pinned source): <code>https://github.com/AFK-in-RL/tsubasa/blob/3a8e12a849bc0fed77b96d8869ab92fcabb1a43f/deploy/exit.toml.example</code><br><code>https://github.com/AFK-in-RL/tsubasa/blob/3a8e12a849bc0fed77b96d8869ab92fcabb1a43f/deploy/peers.toml.example</code></p></details>
+<details><summary>中文快速指南</summary><p>本页完全离线：填写自己合法管理或获授权的 VPS 地址、UDP 端口、对应 peer 密码、分配的内网 IPv4/CIDR 和真实可用 DNS。每个同时在线设备需要单独授权地址；不要擅自猜内网 IP、复用同一 peer。下载文件包含明文密码，请私下保存。Android 与 Windows P5 使用相同的 Tsubasa 节点 YAML；当前 OpenWrt IPK 使用 UCI 和受保护的 PSK 文件，不直接导入本 YAML。格式通过不代表服务器已开通或可连。</p></details></section>
+<section><h2>4. Ask your own AI (optional)</h2><p class="muted">Copy a template, supply placeholders instead of real secrets or private endpoints to a cloud AI, then replace placeholders only on your own device. Ask for format assistance, not remote access or provisioning.</p><h3>English prompt</h3><pre class="prompt" id="prompt-en"></pre><h3>中文提示词</h3><pre class="prompt" id="prompt-zh"></pre><p class="footer">Source: Tsubasa v1.310.34, Yamabiko v310.34. Offline formatting tool, independent of upstream. Parser compatibility tested with synthetic profiles; not a server connectivity test. No external libraries or services. Close this tab when finished.</p></section></main>
+<script>
+"use strict";
+const MAX=250, MAX_BYTES=512*1024;
+const control=/[\p{Cc}\u2028\u2029\uD800-\uDFFF]/u, nameControl=/[\p{Cc}\p{Cf}\u2028\u2029\uD800-\uDFFF]/u;
+function ipv4(s){return /^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(s)&&s.split(".").every(n=>Number(n)<=255)}
+function host(s){if(!s||s.length>253)return false;if(/^[0-9.]+$/.test(s))return ipv4(s);return s.split(".").every(x=>/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(x))}
+function int(s,min,max,pattern=/^\d{1,9}$/){return pattern.test(s)&&Number(s)>=min&&Number(s)<=max}
+function quote(s){return JSON.stringify(s)}
+function yaml(profiles,redact=false){
+ const out=[redact?"# REDACTED PREVIEW — not usable for connection.":"# Private Tsubasa profiles. Contains plaintext passwords; keep private.","proxies:"];
+ for(const p of profiles){out.push("  - name: "+quote(p.name),"    type: tsubasa","    server: "+quote(p.server),"    port: "+p.port,"    password: "+quote(redact?"[REDACTED]":p.password),"    inner: "+quote(p.inner),"    dns: "+quote(p.dns),"    udp-streams: "+(p.udpStreams?"true":"false"))}
+ return out.join("\n")+"\n"
+}
+function validate(rows){
+ const errors=[],warnings=[],profiles=[],seenNames=new Set(),seenPairs=new Set(),seenHosts=new Map();
+ if(rows.length<1||rows.length>MAX)errors.push("Enter 1–250 profiles.");
+ rows.forEach((r,i)=>{
+  const tag="Profile "+(i+1)+": ";
+  const p={name:String(r.name??"").trim(),server:String(r.server??"").trim().toLowerCase(),port:String(r.port??"").trim(),password:String(r.password??""),inner:String(r.inner??"").trim(),dns:String(r.dns??"").trim(),udpStreams:r.udpStreams===true};
+  if(!p.name||p.name.length>80||nameControl.test(p.name)||/[\uD800-\uDFFF]/.test(p.name))errors.push(tag+"name must contain 1–80 compatible BMP characters, with no control/format characters.");
+  const key=p.name.toLowerCase();if(key&&seenNames.has(key))errors.push(tag+"profile name is not unique (case-insensitive).");seenNames.add(key);
+  if(!host(p.server))errors.push(tag+"server must be canonical IPv4 or an ASCII DNS hostname (no URL, port, or IPv6).");
+  if(!int(p.port,1,65535))errors.push(tag+"UDP port must be an integer 1–65535.");else p.port=Number(p.port);
+  if(p.password.length<16||p.password.length>256||control.test(p.password)||/[\uD800-\uDFFF]/.test(p.password))errors.push(tag+"password must be 16–256 UTF-16 units accepted by both client parsers, without controls, line separators or surrogate characters. Use the exact server-issued password.");
+  const a=p.inner.split("/");if(a.length!==2||!ipv4(a[0])||!int(a[1],1,32,/^\d{1,2}$/))errors.push(tag+"assigned inner address must be canonical IPv4/CIDR, prefix 1–32.");else p.inner=a[0]+"/"+Number(a[1]);
+  if(!ipv4(p.dns))errors.push(tag+"DNS must be canonical IPv4.");
+  if(host(p.server)&&typeof p.port==="number"&&a.length===2&&ipv4(a[0])){
+    const pair=p.server+":"+p.port+"|"+a[0], hostIP=p.server+"|"+a[0];
+    if(seenPairs.has(pair))errors.push(tag+"another profile uses the same assigned inner IPv4 on this server and UDP port. Each simultaneous peer needs its own address.");else seenPairs.add(pair);
+    if(seenHosts.has(hostIP)&&seenHosts.get(hostIP)!==p.port)warnings.push(tag+"same host and inner IPv4 on different UDP ports: confirm these are independent server instances before simultaneous use.");seenHosts.set(hostIP,p.port)
+  }
+  if(/(?:\.invalid|\.example|\.test)$/.test(p.server)||/^(192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)/.test(p.server)||/^REPLACE[-_ ]/i.test(p.password))warnings.push(tag+"documentation-only host/password placeholder; replace with authorized values before connecting.");
+  profiles.push(p)
+ });
+ if(new TextEncoder().encode(yaml(profiles)).length>MAX_BYTES)errors.push("YAML exceeds the clients’ 512 KiB limit.");
+ return {errors,warnings,profiles}
+}
+const promptEN=`Please format my authorized Tsubasa peer information as one UTF-8 YAML file with only this schema:
+proxies:
+  - name: "My device"
+    type: tsubasa
+    server: "SERVER_HOST_PLACEHOLDER"
+    port: 15300
+    password: "REPLACE-WITH-OWN-PSK"
+    inner: "ASSIGNED_IPV4/PREFIX"
+    dns: "AUTHORIZED_DNS_IPV4"
+    udp-streams: false
+I will supply a separate authorized peer's name, server hostname/IPv4, UDP port, assigned inner IPv4/prefix, DNS IPv4, and UDP-streams choice for each device. Use placeholders for any private values I do not disclose, especially passwords. Do not invent settings, addresses, credentials, or imply this provisions a server. Do not connect to a server or request secrets. Do not reuse an inner IPv4 on the same server for simultaneous peers. Safely quote all strings so punctuation is preserved. No remote providers, aliases, extra keys, or other protocols. If fields are missing, incompatible, or malformed, list the issues instead of guessing. Output the exact YAML only when complete; I will validate locally and verify assignments with my authorized server administrator, then replace placeholders privately.`;
+const promptZH=`请根据我已获得合法授权的 Tsubasa peer 参数，整理为一份 UTF-8 YAML，仅使用如下结构：
+proxies:
+  - name: "我的设备"
+    type: tsubasa
+    server: "SERVER_HOST_PLACEHOLDER"
+    port: 15300
+    password: "REPLACE-WITH-OWN-PSK"
+    inner: "ASSIGNED_IPV4/PREFIX"
+    dns: "AUTHORIZED_DNS_IPV4"
+    udp-streams: false
+我将分别提供每台设备的名称、服务端 IPv4 或 DNS 主机名、UDP 端口、已分配的 inner IPv4/CIDR、DNS IPv4、UDP streams 选项。不公开的私有值（尤其是密码）请保留占位符；不要编造地址、配置或密码，不宣称已开通服务。不要连接服务器或要求提供真实密钥。同一服务同时在线的设备必须使用不同的已授权 inner 地址。请对字符串安全加引号，原样保留标点，不增加别名、远程 provider、额外字段或其他协议。如有缺项、格式错误或不兼容，请先列出问题而非猜测。确认字段完整后只输出 YAML；我会在本地工具校验，并核对服务端实际授权参数后再私下替换占位符。`;
+if(typeof module!=="undefined")module.exports={validate,yaml,ipv4,host,quote,promptEN,promptZH};
+if(typeof document!=="undefined"){
+ const rows=document.getElementById("rows"), preview=document.getElementById("preview"), validation=document.getElementById("validation"), dl=document.getElementById("download"), note=document.getElementById("exportStatus");
+ const values=()=>Array.from(rows.children).map(r=>{const o={};r.querySelectorAll("input[data-key]").forEach(f=>o[f.dataset.key]=f.type==="checkbox"?f.checked:f.value);return o});
+ function element(tag,txt,cls){const x=document.createElement(tag);if(txt!==undefined)x.textContent=txt;if(cls)x.className=cls;return x}
+ function addField(grid,key,label,placeholder,value,secret=false){const div=element("div");const id="peer-"+rowId+"-"+key;
+  const l=element("label",label);l.htmlFor=id;div.append(l);const inp=element("input");inp.id=id;inp.dataset.key=key;inp.type=secret?"password":"text";inp.placeholder=placeholder;inp.value=value??"";inp.autocomplete="off";inp.spellcheck=false;
+  if(secret){inp.maxLength=256;const pw=element("div",undefined,"pw");const reveal=element("button","Show");reveal.type="button";reveal.setAttribute("aria-label","Show or hide password");reveal.addEventListener("click",()=>{inp.type=inp.type==="password"?"text":"password";reveal.textContent=inp.type==="password"?"Show":"Hide"});pw.append(inp,reveal);div.append(pw)}else{if(key==="port")inp.inputMode="numeric";div.append(inp)}
+  inp.addEventListener("input",refresh);grid.append(div)
+ }
+ let rowId=0;
+ function add(p={}){
+  if(rows.children.length>=MAX)return;rowId++;const r=element("article",undefined,"row");const head=element("div",undefined,"rowhead");const title=element("h3","Profile");title.className="row-title";const del=element("button","Remove","remove");del.type="button";del.addEventListener("click",()=>{r.remove();if(!rows.children.length)add();refresh()});head.append(title,del);r.append(head);
+  const grid=element("div",undefined,"grid");
+  addField(grid,"name","Profile name","e.g. My phone",p.name);
+  addField(grid,"server","Server IPv4 or hostname","vpn.example.invalid",p.server);
+  addField(grid,"port","Server UDP port","15300",p.port);
+  addField(grid,"password","Password / PSK","Your exact authorized password",p.password,true);
+  addField(grid,"inner","Assigned inner IPv4/CIDR","10.77.0.2/30",p.inner);
+  addField(grid,"dns","DNS IPv4 reachable through exit","10.77.0.1",p.dns);
+  const c=element("div",undefined,"check full");const box=element("input");box.type="checkbox";box.id="udp-"+rowId;box.dataset.key="udpStreams";box.checked=p.udpStreams===true;const lab=element("label","Enable experimental UDP streams (default off)");lab.htmlFor=box.id;box.addEventListener("change",refresh);c.append(box,lab);grid.append(c);r.append(grid);rows.append(r);refresh()
+ }
+ function refresh(){Array.from(rows.children).forEach((r,i)=>r.querySelector(".row-title").textContent="Profile "+(i+1));const v=validate(values());validation.replaceChildren();for(const e of v.errors)validation.append(element("p",e,"error"));for(const w of v.warnings)validation.append(element("p",w,"warning"));if(!v.errors.length)validation.append(element("p",v.profiles.length+" profile(s) ready to export.","ok"));dl.disabled=v.errors.length>0;preview.textContent=v.errors.length?"Fix the fields above to generate YAML.":yaml(v.profiles,true);document.getElementById("add").disabled=rows.children.length>=MAX;note.textContent="";
+ }
+ document.getElementById("add").addEventListener("click",()=>add());
+ document.getElementById("clear").addEventListener("click",()=>{if(window.confirm("Clear all profile fields from this tab?")){rows.replaceChildren();add()}});
+ document.getElementById("example").addEventListener("click",()=>{if(!window.confirm("Replace current fields with a documentation-only example?"))return;rows.replaceChildren();add({name:"Example Tsubasa",server:"vpn.example.invalid",port:24443,password:"REPLACE-WITH-OWN-PSK",inner:"10.77.0.2/30",dns:"10.77.0.1"})});
+ dl.addEventListener("click",()=>{const v=validate(values());if(v.errors.length)return;if(!window.confirm("Download YAML with the actual passwords in plaintext to your device? Keep this file private."))return;const b=new Blob([yaml(v.profiles)],{type:"application/yaml;charset=utf-8"});const url=URL.createObjectURL(b);const a=element("a");a.href=url;a.download="tsubasa-profiles.yaml";a.style.display="none";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);note.textContent="Download requested. Protect the saved file and remove temporary copies when no longer needed."});
+ document.getElementById("prompt-en").textContent=promptEN;document.getElementById("prompt-zh").textContent=promptZH;add()
+}
+</script></body></html>
