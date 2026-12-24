@@ -1,0 +1,4 @@
+# Tsubasa OpenWrt Client
+Independent, noncommercial OpenWrt/ImmortalWrt packaging of the official Yamabiko v310.34 core. **Alpha.1 candidate: experimental.** Not an official upstream release, LuCI module, whole-router VPN, or replacement for Nikki/Mihomo. No bundled access credentials, endpoint, subscription or automatic connection. IPv4 SOCKS5 only; no TUN/NAT/firewall/DNS takeover. See [installation, build and limitations](openwrt-ipk/README.md).
+
+License: [PolyForm Noncommercial 1.0.0](LICENSE); use and distribution must comply with its terms. [Upstream notice](NOTICE) retained, plus third-party notices within IPKs. Free for permitted noncommercial use, not for commercial application. Upstream core: [Yamabiko v310.34](https://github.com/AFK-in-RL/yamabiko/tree/v310.34) (commit 90e58af184911a80f76281f2c586c2ca544f3592).

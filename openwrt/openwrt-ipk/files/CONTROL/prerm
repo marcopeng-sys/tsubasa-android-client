@@ -1,0 +1,8 @@
+#!/bin/sh
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+if [ -x /etc/init.d/tsubasa-openwrt-client ]; then
+	/etc/init.d/tsubasa-openwrt-client stop || true
+	[ "${1:-}" = upgrade ] || /etc/init.d/tsubasa-openwrt-client disable || true
+fi
+# Keep operator-owned PSK; never delete user secrets.
+exit 0

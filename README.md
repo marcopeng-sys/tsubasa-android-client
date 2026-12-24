@@ -2,9 +2,9 @@
 
 **A personal VPN client for unreliable links, powered by Tsubasa.**
 
-When a network drops packets, a fast connection on paper can still feel slow. Tsubasa is designed for these conditions: its error correction and multiple transport paths can recover missing packets without waiting for every retransmission. This project brings that experience to Android and Windows for people who run their own authorized VPN servers.
+When a network drops packets, a fast connection on paper can still feel slow. Tsubasa is designed for these conditions: its error correction and multiple transport paths can recover missing packets without waiting for every retransmission. This project brings that experience to Android, Windows and OpenWrt for people who run their own authorized VPN servers.
 
-**Status:** Early alpha · Android 10+ ARM64 · Windows x64 preview · Noncommercial · Unofficial
+**Status:** Early alpha · Android 10+ ARM64 · Windows x64 preview · OpenWrt ARM64 preview · Noncommercial · Unofficial
 
 > **Android download:** [0.1.0-alpha.5 prerelease](https://github.com/marcopeng-sys/tsubasa-android-client/releases/tag/v0.1.0-alpha.5) · [ARM64 APK](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.5/Tsubasa-Android-Client-0.1.0-alpha.5-arm64.apk) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.5/TSUBASA-ANDROID-CLIENT-0.1.0-alpha.5-SOURCE.zip). Bring your own authorized server. Alpha, not production-ready.
 
@@ -15,6 +15,14 @@ When a network drops packets, a fast connection on paper can still feel slow. Ts
 An independent native Windows WinForms interface uses the unmodified Yamabiko 310.34 CLI core and signed Wintun library. It provides local YAML import, encrypted profiles, a compact single-window dashboard, live core/path statistics and system-tray minimize/restore/stop. See [Windows README and shared YAML guide](windows/README.md), [source and build](windows/) and [release notes](windows/RELEASE-NOTES.md).
 
 Windows 10 (1809+) / 11 x64 with .NET Framework 4.7+ and system curl with UnixSockets. Windows is **Tsubasa-only**, Global IPv4 with on-link routes retained and core IPv6 blocking. It does not include Android's per-app/CN/LAN split, other VPN protocols, remote subscription import, a kill switch, auto-connect or startup. The wrapper is unsigned; Wintun retains its original publisher signature. Controlled Windows runner testing does not establish general production network, UAC/driver or hardware compatibility. Bring your own authorized server and use distinct device-assigned inner IPv4 addresses on concurrent clients.
+
+## OpenWrt preview
+
+> **OpenWrt / ImmortalWrt download:** [0.1.0-alpha.1 prerelease](https://github.com/marcopeng-sys/tsubasa-android-client/releases/tag/openwrt-v0.1.0-alpha.1) · [ARM64 IPK](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/openwrt-v0.1.0-alpha.1/tsubasa-openwrt-client_310.34-3_aarch64_cortex-a53.ipk) · [x86_64 test IPK](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/openwrt-v0.1.0-alpha.1/tsubasa-openwrt-client_310.34-3_x86_64.ipk) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/openwrt-v0.1.0-alpha.1/tsubasa-openwrt-client-alpha.1-source.zip) · [SHA256SUMS](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/openwrt-v0.1.0-alpha.1/SHA256SUMS).
+
+An independent Tsubasa-only OpenWrt 24.10 opkg package wraps the pinned official Yamabiko 310.34 core. It provides loopback SOCKS5, UCI settings and procd service control. Disabled by default, blank endpoint/inner address/DNS, no credentials or automatic connection. It does **not** take over TUN, NAT, firewall, DNS or system routing. No direct YAML importer; manually configure your own authorized server using [installation, profile mapping and build guide](openwrt/openwrt-ipk/README.md).
+
+ARM64 `aarch64_cortex-a53` is the target package; the x86_64 IPK is for testing only. Actual isolated OpenWrt 24.10.1 x86 VM tested install/start/SOCKS TCP transfer/stop/uninstall; ARM static ELF and package structure verified. Physical ARM64 router and optional Nikki/Mihomo chaining are **not yet verified**. Optional UDP streams are experimental. The standalone source ZIP includes the scoped CI recipe; its nested copy in this multi-platform repo does not trigger a workflow. Noncommercial, source-available only.
 
 ## What makes this different?
 
@@ -60,4 +68,4 @@ Thanks to [AFK-in-RL](https://github.com/AFK-in-RL) for Tsubasa and Yamabiko, an
 
 ---
 
-**中文简介：** 一个面向高丢包、非稳定网络的非官方安卓 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。安卓已发布 Alpha.5 预览版，默认 Global，支持自选应用直连，Android 13+ 可选 LAN/CN 分流，新增四路径上下行原始丢包统计及 FEC 已恢复/已交付计数（并非应用最终丢包率），欢迎提供脱敏的实际测试反馈、提交问题或 Fork。新增 Windows x64 Alpha.1 独立预览版，支持原生单窗口、托盘、配置导入和核心实时统计；目前仅 Tsubasa / Global，不支持安卓的分流能力。仅限合法授权的网络与非商业用途。
+**中文简介：** 一个面向高丢包、非稳定网络的非官方安卓 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。安卓已发布 Alpha.5 预览版，默认 Global，支持自选应用直连，Android 13+ 可选 LAN/CN 分流，新增四路径上下行原始丢包统计及 FEC 已恢复/已交付计数（并非应用最终丢包率），欢迎提供脱敏的实际测试反馈、提交问题或 Fork。新增 Windows x64 Alpha.1 独立预览版，支持原生单窗口、托盘、配置导入和核心实时统计；目前仅 Tsubasa / Global，不支持安卓的分流能力。新增 OpenWrt Alpha.1 独立 IPK（ARM64 目标、x86 虚拟机测试），提供本地 SOCKS5，不接管防火墙或 DNS，不内置账号；实际 ARM64 及 Nikki 联动尚待测试。仅限合法授权的网络与非商业用途。

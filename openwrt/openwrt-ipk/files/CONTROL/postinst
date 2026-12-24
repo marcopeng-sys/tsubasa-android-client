@@ -1,0 +1,11 @@
+#!/bin/sh
+[ "${IPKG_NO_SCRIPT:-0}" = 1 ] && exit 0
+[ -s "${IPKG_INSTROOT:-}/lib/functions.sh" ] || exit 1
+. "${IPKG_INSTROOT:-}/lib/functions.sh"
+root="${IPKG_INSTROOT:-}"
+add_group_and_user tsubasa-openwrt-client
+[ -n "$root" ] || id tsubasa-openwrt-client >/dev/null 2>&1 || exit 1
+# Deliberately do not call default_postinst, which auto-enables/starts init scripts.
+# The administrator explicitly enables and starts after provisioning.
+[ -n "${IPKG_INSTROOT:-}" ] || { mkdir -p /etc/tsubasa-openwrt-client; chmod 700 /etc/tsubasa-openwrt-client; }
+exit 0
