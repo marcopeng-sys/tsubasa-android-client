@@ -1,0 +1,18 @@
+# Private Tsubasa profiles. Contains plaintext passwords; keep private.
+proxies:
+  - name: "Synthetic <script>alert(1)</script> \"quote\" 'apostrophe'"
+    type: tsubasa
+    server: "vpn.example.invalid"
+    port: 65536
+    password: "synthetic 'single' \"double\" \\slash : # value"
+    inner: "10.77.0.2/30"
+    dns: "10.77.0.1"
+    udp-streams: false
+  - name: "第二台: yes # quoted"
+    type: tsubasa
+    server: "vpn.example.invalid"
+    port: 15300
+    password: "synthetic next password 12345"
+    inner: "10.77.0.09/30"
+    dns: "10.77.0.1"
+    udp-streams: true

@@ -1,0 +1,16 @@
+Yamabiko upstream: https://github.com/AFK-in-RL/yamabiko.git
+Commit: 90e58af184911a80f76281f2c586c2ca544f3592 (v310.34)
+Original go.mod SHA256: 76d2e85de960713df60df5ed7be79b152727264d2a63bd70a816f196febb258c
+Original go.sum SHA256: bfb069215646cf868be2701ccff575315b1c3012123411de66fd24c8fb04c8f6
+Tsubasa upstream: https://github.com/AFK-in-RL/tsubasa
+Module: github.com/AFK-in-RL/tsubasa v1.310.34 (commit 3a8e12a849bc0fed77b96d8869ab92fcabb1a43f)
+Go: 1.27.3
+Go Mobile: golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca
+YAML v3: gopkg.in/yaml.v3 v3.0.1
+Module h1: fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+GoMod h1: K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+Xcode: 16.4 (16F6), Apple Swift 6.1.2, XcodeGen 2.49.1
+Target: ios / arm64, deployment 16.0
+Unsigned exact app zip SHA256: 2f2afdca0b578e3a2e8439c0fa71b9bd421c2426bb8f28f0ba8db174431c1e24
+App binary SHA256: 75b32b660ce6ae59cb30f8a4d9f2adc27ec4c837960a6428e505f23e6e51ce9c
+Extension binary SHA256: 828ce58d441e560c7e88c47638db7c242d2ebdb83dc278ab2f0fed028c172145

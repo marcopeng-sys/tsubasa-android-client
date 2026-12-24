@@ -2,9 +2,9 @@
 
 **A personal VPN client for unreliable links, powered by Tsubasa.**
 
-When a network drops packets, a fast connection on paper can still feel slow. Tsubasa is designed for these conditions: its error correction and multiple transport paths can recover missing packets without waiting for every retransmission. This project brings that experience to Android, Windows and OpenWrt for people who run their own authorized VPN servers.
+When a network drops packets, a fast connection on paper can still feel slow. Tsubasa is designed for these conditions: its error correction and multiple transport paths can recover missing packets without waiting for every retransmission. This project brings that experience to Android, Windows and OpenWrt, plus an unsigned iOS developer preview, for people who run their own authorized VPN servers.
 
-**Status:** Early alpha · Android 10+ ARM64 · Windows x64 preview · OpenWrt ARM64 preview · Noncommercial · Unofficial
+**Status:** Early alpha · Android 10+ ARM64 · Windows x64 preview · OpenWrt ARM64 preview · iOS 16+ unsigned developer preview · Noncommercial · Unofficial
 
 > **Android download:** [0.1.0-alpha.5 prerelease](https://github.com/marcopeng-sys/tsubasa-client/releases/tag/v0.1.0-alpha.5) · [ARM64 APK](https://github.com/marcopeng-sys/tsubasa-client/releases/download/v0.1.0-alpha.5/Tsubasa-Android-Client-0.1.0-alpha.5-arm64.apk) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-client/releases/download/v0.1.0-alpha.5/TSUBASA-ANDROID-CLIENT-0.1.0-alpha.5-SOURCE.zip). Bring your own authorized server. Alpha, not production-ready.
 
@@ -24,6 +24,12 @@ An independent Tsubasa-only OpenWrt 24.10 opkg package wraps the pinned official
 
 ARM64 `aarch64_cortex-a53` is the target package; the x86_64 IPK is for testing only. Actual isolated OpenWrt 24.10.1 x86 VM tested install/start/SOCKS TCP transfer/stop/uninstall; ARM static ELF and package structure verified. Physical ARM64 router and optional Nikki/Mihomo chaining are **not yet verified**. Optional UDP streams are experimental. The standalone source ZIP includes the scoped CI recipe; its nested copy in this multi-platform repo does not trigger a workflow. Noncommercial, source-available only.
 
+## iOS developer preview
+
+> **iOS 16+ ARM64 developer preview:** [0.1.0-alpha.1 prerelease](https://github.com/marcopeng-sys/tsubasa-client/releases/tag/ios-v0.1.0-alpha.1) · [Unsigned app bundle ZIP](https://github.com/marcopeng-sys/tsubasa-client/releases/download/ios-v0.1.0-alpha.1/Tsubasa-iOS-v0.1.0-alpha.1-UNSIGNED.app.zip) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-client/releases/download/ios-v0.1.0-alpha.1/Tsubasa-iOS-v0.1.0-alpha.1-SOURCE.zip) · [Required license notices](https://github.com/marcopeng-sys/tsubasa-client/releases/download/ios-v0.1.0-alpha.1/Tsubasa-iOS-v0.1.0-alpha.1-LICENSES.zip).
+
+An experimental native SwiftUI client with a Global IPv4 Packet Tunnel extension, local YAML import, profile management and shared Keychain design. The actual unsigned app and extension compiled and linked on Xcode 16.4; Go import and host Swift contract tests passed. An actual iPhone 16 Pro simulator (iOS 18.5) rendered the UI disconnected. The simulator intentionally had no authorized profile or provisioned shared Keychain; its warning is real. There has been **no iPhone installation or actual iOS VPN traffic test**. The unsigned artifact is not install-ready; developers must use their own legitimate signing and Network Extension/Keychain provisioning. No App Store promise, per-app/region split, kill switch or bundled credentials. See [iOS source and build guide](ios/README.md) and [release notes](ios/RELEASE-NOTES.md).
+
 ## Create your Tsubasa profile YAML (offline)
 
 **[Download the offline HTML profile builder](https://raw.githubusercontent.com/marcopeng-sys/tsubasa-client/main/tools/offline-profile-builder/tsubasa-profile-builder.html)** · [View file / Download raw](tools/offline-profile-builder/tsubasa-profile-builder.html) · [Quick start and bilingual AI prompts](tools/offline-profile-builder/QUICKSTART.md)
@@ -31,6 +37,7 @@ ARM64 `aarch64_cortex-a53` is the target package; the x86_64 IPK is for testing 
 Save the HTML file locally (use **Download raw file** or **Save link as** if the browser shows code), then open it in your browser. No web service, account, network requests, or telemetry are required. It formats parameters already assigned by your authorized Tsubasa server; it does not provision a server, create working credentials, assign addresses, or test connectivity. The preview hides passwords; the downloaded YAML contains plaintext credentials, so keep it private.
 
 - **Android and Windows:** import the generated local YAML. The Windows alpha.1 standalone client uses the same tested profile schema.
+- **iOS:** the developer preview includes the same local YAML importer; actual provisioning and device import remain untested.
 - **OpenWrt:** configure the authorized values manually using UCI and the root-only PSK file; the current IPK does **not** import this YAML directly.
 - Optional copyable [English AI prompt](tools/offline-profile-builder/QUICKSTART.md#copyable-english-prompt) and [中文提示词](tools/offline-profile-builder/QUICKSTART.md#可复制中文提示词). Use placeholders in cloud AI and replace private values locally.
 
@@ -46,6 +53,11 @@ Actual client screenshots from controlled synthetic tests, cropped to remove the
 <p align="center">
   <img src="docs/images/windows-alpha1-controlled.png" width="680" alt="Windows alpha.1 native single-window dashboard with a synthetic imported profile and disconnected state">
   <br><sub><strong>Windows alpha.1.</strong> Actual Windows test of the released executable after a synthetic local profile import; disconnected, so live measurements correctly remain unavailable.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/ios-alpha1-simulator-disconnected.png" width="290" alt="Actual iPhone 16 Pro iOS 18.5 simulator showing Tsubasa disconnected and a shared Keychain provisioning warning">
+  <br><sub><strong>iOS alpha.1 developer preview.</strong> Actual launched production UI in an iPhone 16 Pro simulator (iOS 18.5), no saved profiles and no VPN connection. The red provisioning warning is expected on this unprovisioned simulator; no physical device test.</sub>
 </p>
 
 ## What makes this different?
@@ -92,4 +104,4 @@ Thanks to [AFK-in-RL](https://github.com/AFK-in-RL) for Tsubasa and Yamabiko, an
 
 ---
 
-**中文简介：** 一个面向高丢包、非稳定网络的非官方多平台 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。安卓已发布 Alpha.5 预览版，默认 Global，支持自选应用直连，Android 13+ 可选 LAN/CN 分流，新增四路径上下行原始丢包统计及 FEC 已恢复/已交付计数（并非应用最终丢包率），欢迎提供脱敏的实际测试反馈、提交问题或 Fork。新增 Windows x64 Alpha.1 独立预览版，支持原生单窗口、托盘、配置导入和核心实时统计；目前仅 Tsubasa / Global，不支持安卓的分流能力。新增 OpenWrt Alpha.1 独立 IPK（ARM64 目标、x86 虚拟机测试），提供本地 SOCKS5，不接管防火墙或 DNS，不内置账号；实际 ARM64 及 Nikki 联动尚待测试。仅限合法授权的网络与非商业用途。
+**中文简介：** 一个面向高丢包、非稳定网络的非官方多平台 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。安卓已发布 Alpha.5 预览版，默认 Global，支持自选应用直连，Android 13+ 可选 LAN/CN 分流，新增四路径上下行原始丢包统计及 FEC 已恢复/已交付计数（并非应用最终丢包率），欢迎提供脱敏的实际测试反馈、提交问题或 Fork。新增 Windows x64 Alpha.1 独立预览版，支持原生单窗口、托盘、配置导入和核心实时统计；目前仅 Tsubasa / Global，不支持安卓的分流能力。新增 OpenWrt Alpha.1 独立 IPK（ARM64 目标、x86 虚拟机测试），提供本地 SOCKS5，不接管防火墙或 DNS，不内置账号；实际 ARM64 及 Nikki 联动尚待测试。新增 iOS 16+ ARM64 未签名开发者预览，已完成双 target 编译及模拟器界面展示，真机签名与 VPN 尚未验证，不承诺 App Store。仅限合法授权的网络与非商业用途。
