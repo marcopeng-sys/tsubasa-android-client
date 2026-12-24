@@ -40,6 +40,8 @@ An experimental native SwiftUI client with a Global IPv4 Packet Tunnel extension
 
 ## Create your Tsubasa profile YAML (offline)
 
+> **YAML Tools download:** [0.1.0-alpha.1 prerelease](https://github.com/marcopeng-sys/tsubasa-client/releases/tag/yaml-tools-v0.1.0-alpha.1) · [Offline builder + bilingual quick start ZIP](https://github.com/marcopeng-sys/tsubasa-client/releases/download/yaml-tools-v0.1.0-alpha.1/Tsubasa-YAML-Tools-0.1.0-alpha.1.zip) · [SHA256SUMS](https://github.com/marcopeng-sys/tsubasa-client/releases/download/yaml-tools-v0.1.0-alpha.1/SHA256SUMS).
+
 **[Download the offline HTML profile builder](https://raw.githubusercontent.com/marcopeng-sys/tsubasa-client/main/tools/offline-profile-builder/tsubasa-profile-builder.html)** · [View file / Download raw](tools/offline-profile-builder/tsubasa-profile-builder.html) · [Quick start and bilingual AI prompts](tools/offline-profile-builder/QUICKSTART.md)
 
 Save the HTML file locally (use **Download raw file** or **Save link as** if the browser shows code), then open it in your browser. No web service, account, network requests, or telemetry are required. It formats parameters already assigned by your authorized Tsubasa server; it does not provision a server, create working credentials, assign addresses, or test connectivity. The preview hides passwords; the downloaded YAML contains plaintext credentials, so keep it private.
