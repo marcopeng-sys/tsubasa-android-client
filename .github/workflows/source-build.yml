@@ -1,0 +1,46 @@
+name: Source-only build check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - run: echo "GO26=$(command -v go)" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+      - run: echo "GO27=$(command -v go)" >> "$GITHUB_ENV"
+      - name: Prepare SDK
+        run: "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358'"
+      - name: Native source build and host tests
+        run: |
+          bash scripts/build-native.sh
+          bash scripts/test-host.sh
+      - name: Compile ARM64 debug candidate locally on runner
+        run: |
+          gradle -p android --no-daemon :app:assembleDebug
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/*.apk | grep 'io.github.marcopengsys.tsubasaclient'
+          python3 smoke/multicore_elf.py android/app/build/outputs/apk/debug/*.apk arm64-v8a .build/evidence/arm64-elf.txt
+      # No artifact upload, signing secret, production publish, or release step.
+      # A separate approved distribution review is required for object code.
