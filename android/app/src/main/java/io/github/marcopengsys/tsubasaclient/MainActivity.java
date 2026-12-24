@@ -48,11 +48,13 @@ public final class MainActivity extends Activity {
     private final Map<String,EditText> fields=new LinkedHashMap<>();
     private String activeSlot;
     private boolean settingRemember;
-    private boolean pendingSplit;
-    private RadioButton globalMode,splitMode;
+    private String pendingPreset=RoutePlan.GLOBAL;
+    private java.util.ArrayList<String> pendingBypass=new java.util.ArrayList<>();
+    private RadioButton globalMode,splitMode,lanMode;
+    private TextView bypassSummary;
     private CheckBox wechatDirect;
     private TextView wechatNote;
-    private boolean pendingWechat,syncingWechat,pendingUdp;
+    private boolean syncingWechat,pendingUdp;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable refresh = new Runnable() {
         public void run() {
@@ -201,18 +203,33 @@ public final class MainActivity extends Activity {
         LinearLayout routing=card(box,SURFACE,BORDER);section(routing,"Routing","Changes take effect on the next connection.");
         RadioGroup modes=new RadioGroup(this);modes.setOrientation(RadioGroup.VERTICAL);
         globalMode=new RadioButton(this);globalMode.setId(View.generateViewId());globalMode.setText("Global");styleCheck(globalMode);modes.addView(globalMode);
+        lanMode=new RadioButton(this);lanMode.setId(View.generateViewId());lanMode.setText("LAN direct (local networks)");styleCheck(lanMode);modes.addView(lanMode);
         splitMode=new RadioButton(this);splitMode.setId(View.generateViewId());splitMode.setText("Precise CN/LAN (experimental)");styleCheck(splitMode);modes.addView(splitMode);
         boolean supported=android.os.Build.VERSION.SDK_INT>=RoutePlan.MIN_SPLIT_API;
-        splitMode.setEnabled(supported);
+        splitMode.setEnabled(supported);lanMode.setEnabled(supported);
         android.content.SharedPreferences routePrefs=getPreferences(MODE_PRIVATE);
-        if(!routePrefs.getBoolean("preciseRoutingV3Seen",false)){routePrefs.edit().putBoolean("cnSplit",false).putBoolean("preciseRoutingV3Seen",true).apply();}
-        modes.check(supported&&routePrefs.getBoolean("cnSplit",false)?splitMode.getId():globalMode.getId());
+        if(!routePrefs.contains("routePresetV4")) {
+            String migrated=routePrefs.getBoolean("preciseRoutingV3Seen",false)&&routePrefs.getBoolean("cnSplit",false)?RoutePlan.CN_LAN:RoutePlan.GLOBAL;
+            routePrefs.edit().putString("routePresetV4",migrated).apply();
+        }
+        String selected=routePrefs.getString("routePresetV4",RoutePlan.GLOBAL);
+        modes.check(supported&&RoutePlan.CN_LAN.equals(selected)?splitMode.getId():supported&&RoutePlan.LAN_ONLY.equals(selected)?lanMode.getId():globalMode.getId());
         add(routing,modes,4);
+        add(routing,text(supported?"Global is recommended. LAN and CN/LAN are optional app-aware IP allocation presets; protected and unknown app owners and DNS stay tunneled.":"Global is recommended. Regional rules require Android 13+.",12,MUTED,false),8);
+        Button chooseBypass=action("Choose bypass apps",false,false);add(routing,chooseBypass,6);chooseBypass.setOnClickListener(v->showBypassPicker());
+        bypassSummary=text("",12,MUTED,false);add(routing,bypassSummary,4);
         wechatDirect=new CheckBox(this);wechatDirect.setText("WeChat always direct");styleCheck(wechatDirect);add(routing,wechatDirect,0);
         wechatNote=text("",12,MUTED,false);add(routing,wechatNote,0);
-        wechatDirect.setOnCheckedChangeListener((v,checked)->{if(!syncingWechat)getPreferences(MODE_PRIVATE).edit().putBoolean("wechatDirectIndependent",checked).apply();});
-        modes.setOnCheckedChangeListener((g,id)->{getPreferences(MODE_PRIVATE).edit().putBoolean("cnSplit",id==splitMode.getId()).apply();updateWechat();});updateWechat();
-        add(routing,text(supported?"Global recommended. Precise CN/LAN uses app ownership and IP allocation. ChatGPT and unknown owners stay tunneled. DNS stays tunneled.":"Global recommended. CN/LAN split requires Android 13+.",12,MUTED,false),8);
+        wechatDirect.setOnCheckedChangeListener((v,checked)->{
+            if(syncingWechat)return;
+            java.util.Set<String> chosen=AppBypassSettings.load(routePrefs);
+            if(checked)chosen.add(BuildConfig.WECHAT_PACKAGE);else chosen.remove(BuildConfig.WECHAT_PACKAGE);
+            try{AppBypassSettings.save(routePrefs,chosen);}catch(IllegalArgumentException e){Toast.makeText(this,"Too many bypass apps",Toast.LENGTH_SHORT).show();}
+            updateWechat();
+        });
+        modes.setOnCheckedChangeListener((g,id)->routePrefs.edit().putString("routePresetV4",id==splitMode.getId()?RoutePlan.CN_LAN:id==lanMode.getId()?RoutePlan.LAN_ONLY:RoutePlan.GLOBAL).apply());
+        updateWechat();
+        add(routing,text("Only deliberately selected apps bypass the whole VPN (including DNS/IPv6). App choices stay on this device. Shared/system UIDs cannot be selected; Android's block-without-VPN setting may prevent bypass access.",12,MUTED,false),8);
 
         LinearLayout settings=card(box,SURFACE,BORDER);
         section(settings,"Connection details","Enter your own authorized Tsubasa server settings.");
@@ -312,9 +329,10 @@ public final class MainActivity extends Activity {
                 pending = "password = "+Toml.quote(pw)+"\nexits = ["+Toml.quote("main="+ep[0]+":"+ep[1])+"]\nactive = \"main\"\ntun-addr = "+Toml.quote(tun)+"\ntransport = \"udp\"\npaths = 4\ndns = ["+Toml.quote(resolver)+"]\n[fec]\nenabled = true\n[obfs]\nenabled = true\n[route]\ndomestic = \"none\"\nsplit = \"client\"\nipv6 = \"block\"\n[streams]\ntcp = true\nudp = "+(pendingUdp?"true":"false")+"\n";
             }
         }catch(Exception e){pending=null;reject(safeError(e));return;}
-        pendingSplit=splitMode.isChecked();pendingWechat=wechatDirect.isChecked();
-        if(pendingWechat&&!wechatInstalled()){pending=null;updateWechat();reject("WeChat not installed; reconnect without this switch.");return;}
-        if(pendingSplit&&android.os.Build.VERSION.SDK_INT<RoutePlan.MIN_SPLIT_API){pending=null;reject("CN/LAN direct requires Android 13+");return;}
+        pendingPreset=splitMode.isChecked()?RoutePlan.CN_LAN:lanMode.isChecked()?RoutePlan.LAN_ONLY:RoutePlan.GLOBAL;
+        try{pendingBypass=AppBypassSettings.resolve(this,AppBypassSettings.load(getPreferences(MODE_PRIVATE)));}
+        catch(IllegalArgumentException e){pending=null;reject("Too many bypass apps");return;}
+        if(!RoutePlan.GLOBAL.equals(pendingPreset)&&android.os.Build.VERSION.SDK_INT<RoutePlan.MIN_SPLIT_API){pending=null;reject("Regional routing requires Android 13+");return;}
         pendingSlot=slot;pendingForm=form;pendingRemember=activeImported==null&&slot.equals(activeSlot)&&remember.isChecked();
         dismissInput();
         if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED && !getPreferences(MODE_PRIVATE).getBoolean("notificationAsked",false)){
@@ -328,17 +346,32 @@ public final class MainActivity extends Activity {
         if(results.length==0||results[0]!=android.content.pm.PackageManager.PERMISSION_GRANTED)Toast.makeText(this,"Notification permission denied; disconnect remains available in app.",Toast.LENGTH_LONG).show();
         beginVpnConsent();
     }}
-    private boolean wechatInstalled(){try{getPackageManager().getApplicationInfo(BuildConfig.WECHAT_PACKAGE,0);return true;}catch(android.content.pm.PackageManager.NameNotFoundException e){return false;}}
-    private void updateWechat(){if(wechatDirect==null||wechatNote==null)return;boolean enabled=wechatInstalled();
+    private void updateWechat(){
+        if(wechatDirect==null||wechatNote==null)return;
+        java.util.Set<String> saved=AppBypassSettings.load(getPreferences(MODE_PRIVATE));
+        java.util.ArrayList<String> eligible=AppBypassSettings.resolve(this,saved);
+        boolean enabled=AppBypassSettings.eligible(this,BuildConfig.WECHAT_PACKAGE);
+        syncingWechat=true;wechatDirect.setEnabled(enabled);wechatDirect.setChecked(enabled&&eligible.contains(BuildConfig.WECHAT_PACKAGE));syncingWechat=false;
+        wechatNote.setText(!enabled?"WeChat not installed or unavailable for safe bypass.":"Optional quick shortcut; also shown in the app picker.");
+        if(bypassSummary!=null)bypassSummary.setText(eligible.size()+" bypass app"+(eligible.size()==1?"":"s")+" selected"+(saved.size()>eligible.size()?" • "+(saved.size()-eligible.size())+" unavailable; will remain tunneled":""));
+    }
+    private void showBypassPicker(){
+        java.util.List<AppBypassSettings.Choice> apps=AppBypassSettings.choices(this);
         android.content.SharedPreferences prefs=getPreferences(MODE_PRIVATE);
-        // Preserve effective dev11 setting: Global previously disabled the bypass.
-        if(!prefs.contains("wechatDirectIndependent"))prefs.edit().putBoolean("wechatDirectIndependent",prefs.getBoolean("cnSplit",false)&&prefs.getBoolean("wechatDirect",false)).apply();
-        syncingWechat=true;wechatDirect.setEnabled(enabled);wechatDirect.setChecked(enabled&&prefs.getBoolean("wechatDirectIndependent",false));syncingWechat=false;
-        wechatNote.setText(!enabled?"WeChat not installed.":"Optional: the whole WeChat app bypasses VPN (including DNS/IPv6). Android Block connections without VPN may prevent access. Applies on Connect.");
+        java.util.Set<String> working=new java.util.HashSet<>(AppBypassSettings.resolve(this,AppBypassSettings.load(prefs)));
+        if(apps.isEmpty()){new android.app.AlertDialog.Builder(this).setTitle("Choose bypass apps").setMessage("No eligible installed applications.").setPositiveButton("OK",null).show();return;}
+        String[] labels=new String[apps.size()];boolean[] checks=new boolean[apps.size()];
+        for(int i=0;i<apps.size();i++){AppBypassSettings.Choice app=apps.get(i);labels[i]=app.label+"\n"+app.pkg;checks[i]=working.contains(app.pkg);}
+        new android.app.AlertDialog.Builder(this).setTitle("Choose bypass apps")
+            .setMultiChoiceItems(labels,checks,(dialog,i,checked)->{if(checked)working.add(apps.get(i).pkg);else working.remove(apps.get(i).pkg);})
+            .setNegativeButton("Cancel",null).setPositiveButton("Save bypass",(dialog,w)->{
+                try{AppBypassSettings.save(prefs,working);updateWechat();}
+                catch(IllegalArgumentException e){Toast.makeText(this,"Too many bypass apps; changes not saved",Toast.LENGTH_LONG).show();}
+            }).show();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==IMPORT_FILE){if(result==RESULT_OK&&data!=null&&data.getData()!=null){android.net.Uri uri=data.getData();if(!"content".equals(uri.getScheme())){importNotice("Unsupported file source");return;}beginImport(()->{try(java.io.InputStream in=getContentResolver().openInputStream(uri)){return YamlImport.read(in);}});}return;}if(request==99){if(result==RESULT_OK)startTunnel(); else {pending=null;pendingForm=null;TunnelService.status="VPN permission not granted";TunnelService.diagnostics=Diagnostics.report("consent","DENIED",0,"none");}}}
     private void startTunnel(){
-        if(pending==null)return;Intent i=new Intent(this,TunnelService.class).putExtra("config",pending).putExtra("cnSplit",pendingSplit).putExtra("wechatDirect",pendingWechat).putExtra("udpStreams",pendingUdp);
+        if(pending==null)return;Intent i=new Intent(this,TunnelService.class).putExtra("config",pending).putExtra("routePreset",pendingPreset).putStringArrayListExtra("bypassApps",pendingBypass).putExtra("udpStreams",pendingUdp);
         final String slot=pendingSlot;
         if(pendingRemember && pendingForm!=null)try{
             RememberedProfile.save(this,slot,pendingForm);

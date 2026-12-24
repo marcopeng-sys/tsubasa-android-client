@@ -7,6 +7,7 @@ import java.util.*;
 
 /** Exact unsigned IPv4 ranges. Country classification is allocation-based, not domain/geolocation. */
 final class RoutePlan {
+    static final String GLOBAL="global",LAN_ONLY="lan",CN_LAN="cn-lan";
     static final String ASSET="cn-ipv4-apnic-20261224.txt";
     static final String COUNTRY_SHA256="ccd42133c1fb4c972808b530978d88b40e7ee4438797e2d62502a0668b45d02b";
     static final int COUNTRY_PREFIXES=5497;
@@ -85,11 +86,17 @@ final class RoutePlan {
         if(lines.size()!=COUNTRY_PREFIXES||count(merged)!=COUNTRY_ADDRESSES||!summarize(merged).equals(lines))throw invalid("country asset structure");
         return Collections.unmodifiableList(lines);
     }
+    static boolean isPreset(String preset){return GLOBAL.equals(preset)||LAN_ONLY.equals(preset)||CN_LAN.equals(preset);}
+    static String display(String preset){return LAN_ONLY.equals(preset)?"Precise LAN":CN_LAN.equals(preset)?"Precise CN/LAN":"Global";}
     static RoutePlan create(boolean split,int sdk,List<String> country,String tun,int prefix,List<String> dns){
-        if(!split)return new RoutePlan(false,new ArrayList<>(),new ArrayList<>(Collections.singletonList("0.0.0.0/0")),0);
+        return createPreset(split?CN_LAN:GLOBAL,sdk,country,tun,prefix,dns);
+    }
+    static RoutePlan createPreset(String preset,int sdk,List<String> country,String tun,int prefix,List<String> dns){
+        if(!isPreset(preset))throw invalid("routing preset");
+        if(GLOBAL.equals(preset))return new RoutePlan(false,new ArrayList<>(),new ArrayList<>(Collections.singletonList("0.0.0.0/0")),0);
         if(sdk<MIN_SPLIT_API)throw invalid("CN split requires Android 13 or newer");
-        if(country==null||country.isEmpty()||dns==null||dns.isEmpty())throw invalid("country/DNS missing");
-        List<Range> d=new ArrayList<>(ranges(country));d.addAll(ranges(LAN));d=merge(d);
+        if(dns==null||dns.isEmpty()||(CN_LAN.equals(preset)&&(country==null||country.isEmpty())))throw invalid("country/DNS missing");
+        List<Range> d=new ArrayList<>(ranges(LAN));if(CN_LAN.equals(preset))d.addAll(ranges(country));d=merge(d);
         List<Range> protect=new ArrayList<>();protect.add(cidr(tun+"/"+prefix));for(String addr:dns){long a=ip(addr);protect.add(new Range(a,a));}
         List<Range> direct=subtract(d,merge(protect));long n=count(direct);
         if(n<=0||n>=LIMIT)throw invalid("unexpected route coverage");

@@ -30,7 +30,9 @@ public final class TunnelService extends VpnService {
     private static final AtomicBoolean engineBusy = new AtomicBoolean(false);
     static boolean busy(){return engineBusy.get();}
     private static final String CHANNEL="tsubasa";
-    private volatile boolean activeSplit,activeWechat,activeUdp;
+    private volatile boolean activeWechat,activeUdp;
+    private volatile String activePreset=RoutePlan.GLOBAL;
+    private volatile int activeBypassCount;
     private volatile String underlay="UNKNOWN";
     private volatile ConnectivityManager.NetworkCallback underlayCallback;
     private final java.util.concurrent.atomic.AtomicInteger underlayChanges=new java.util.concurrent.atomic.AtomicInteger();
@@ -39,16 +41,18 @@ public final class TunnelService extends VpnService {
         if(!started.compareAndSet(false,true)) return START_NOT_STICKY;
         if(!engineBusy.compareAndSet(false,true)){status="Previous connection is stopping; try again.";diagnostics=Diagnostics.report("service-start","ENGINE_BUSY",0,"none");stopSelf();return START_NOT_STICKY;}
         if(intent==null || intent.getStringExtra("config")==null){engineBusy.set(false);stopSelf();return START_NOT_STICKY;}
-        String config=intent.getStringExtra("config");boolean split=intent.getBooleanExtra("cnSplit",false);boolean wechat=intent.getBooleanExtra("wechatDirect",false);boolean udp=intent.getBooleanExtra("udpStreams",false);intent.removeExtra("config");intent.removeExtra("udpStreams");
+        String config=intent.getStringExtra("config");String preset=intent.getStringExtra("routePreset");if(!RoutePlan.isPreset(preset))preset=RoutePlan.GLOBAL; final String selectedPreset=preset;java.util.ArrayList<String> requested=intent.getStringArrayListExtra("bypassApps");boolean udp=intent.getBooleanExtra("udpStreams",false);intent.removeExtra("config");intent.removeExtra("udpStreams");intent.removeExtra("bypassApps");
+        final java.util.ArrayList<String> bypass;try{bypass=AppBypassSettings.resolve(this,requested);}catch(IllegalArgumentException e){status="Invalid app bypass selection";engineBusy.set(false);stopSelf();return START_NOT_STICKY;}
         NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Tsubasa connection",NotificationManager.IMPORTANCE_LOW));
-        activeSplit=split;activeWechat=wechat;activeUdp=udp;
+        activePreset=selectedPreset;activeWechat=bypass.contains(BuildConfig.WECHAT_PACKAGE);activeBypassCount=bypass.size();activeUdp=udp;
         pathDegraded=false;startUnderlay();healthDetail="Path health pending · Underlay "+underlay;
         startForeground(1,notification("Connecting"));android.util.Log.i("TsubasaDiag","NOTIFICATION_STATE_CONNECTING");
         status="Connecting: Tsubasa";diagnostics=Diagnostics.report("native-start","STARTING",0,"none");
-        new Thread(()->runTunnel(config,split,wechat,udp),"vpn-worker").start();
+        new Thread(()->runTunnel(config,selectedPreset,bypass,udp),"vpn-worker").start();
         return START_NOT_STICKY;
     }
-    private void runTunnel(String config,boolean split,boolean wechat,boolean udp){
+    private void runTunnel(String config,String preset,java.util.List<String> bypass,boolean udp){
+        boolean split=!RoutePlan.GLOBAL.equals(preset);boolean wechat=bypass.contains(BuildConfig.WECHAT_PACKAGE);
         long startedAt=android.os.SystemClock.elapsedRealtime(); String phase="native-start";
         try{
             if(stopping.get())return;
@@ -66,13 +70,13 @@ public final class TunnelService extends VpnService {
             JSONArray dns=s.getJSONArray("dns"); if(dns.length()==0) throw new IOException("Missing DNS");
             java.util.List<String> dnsList=new java.util.ArrayList<>();for(int n=0;n<dns.length();n++)dnsList.add(dns.getString(n));
             phase="route-install";
-            VpnSetup setup=establishVpn(split,wechat,tun,prefix,dnsList,s.getInt("mtu"),false);
+            VpnSetup setup=establishVpn(preset,bypass,tun,prefix,dnsList,s.getInt("mtu"),false);
             ParcelFileDescriptor fd=setup.fd;RoutePlan plan=setup.plan;long planMs=setup.planMs,establishMs=setup.establishMs;
             if(stopping.get())return;
             if(split){precise=new PreciseAdapter(this,fd,s.getInt("mtu"),plan.excluded,dnsList,stopping);precise.startDirect();}
-            phase="packet-loop";status="Connected • IPv4 VPN\n"+(split?"Precise CN/LAN (app + IP)":"Global")+ " • 0 system excluded prefixes"+(wechat?"\nWeChat: always direct":"")+"\nUDP streams: "+(udp?"ON (experimental)":"OFF");
+            phase="packet-loop";status="Connected • IPv4 VPN\n"+(split?RoutePlan.display(preset)+" (app + IP)":"Global")+ " • 0 system excluded prefixes"+(wechat?"\nWeChat: always direct":"")+"\nApp bypass: "+bypass.size()+" selected"+"\nUDP streams: "+(udp?"ON (experimental)":"OFF");
             notifyState("Connected");
-            android.util.Log.i("TsubasaDiag","ROUTE_MODE="+(split?"CN_LAN":"GLOBAL")+" EXCLUDES=0 INTERNAL="+plan.excluded.size()+" PLAN_MS="+planMs+" ESTABLISH_MS="+establishMs+" TOTAL_MS="+(android.os.SystemClock.elapsedRealtime()-startedAt));
+            android.util.Log.i("TsubasaDiag","ROUTE_MODE="+(RoutePlan.CN_LAN.equals(preset)?"CN_LAN":RoutePlan.LAN_ONLY.equals(preset)?"LAN_ONLY":"GLOBAL")+" EXCLUDES=0 INTERNAL="+plan.excluded.size()+" PLAN_MS="+planMs+" ESTABLISH_MS="+establishMs+" TOTAL_MS="+(android.os.SystemClock.elapsedRealtime()-startedAt));
             diagnostics=Diagnostics.report("connected","OK",android.os.SystemClock.elapsedRealtime()-startedAt,safeCoreLogs());
             new Thread(this::monitorHealth,"tsubasa-health").start();
             byte[] buffer=new byte[65535];
@@ -103,10 +107,10 @@ public final class TunnelService extends VpnService {
         final ParcelFileDescriptor fd; final RoutePlan plan; final long planMs,establishMs;
         VpnSetup(ParcelFileDescriptor fd,RoutePlan plan,long planMs,long establishMs){this.fd=fd;this.plan=plan;this.planMs=planMs;this.establishMs=establishMs;}
     }
-    private VpnSetup establishVpn(boolean split,boolean wechat,String tun,int prefix,java.util.List<String> dnsList,int mtu,boolean blocking)throws Exception{
+    private VpnSetup establishVpn(String preset,java.util.List<String> bypass,String tun,int prefix,java.util.List<String> dnsList,int mtu,boolean blocking)throws Exception{
             long planStart=android.os.SystemClock.elapsedRealtime();
-            java.util.List<String> cn=split?RoutePlan.loadCountry(getAssets().open(RoutePlan.ASSET)):null;
-            RoutePlan plan=RoutePlan.create(split,android.os.Build.VERSION.SDK_INT,cn,tun,prefix,dnsList);
+            java.util.List<String> cn=RoutePlan.CN_LAN.equals(preset)?RoutePlan.loadCountry(getAssets().open(RoutePlan.ASSET)):null;
+            RoutePlan plan=RoutePlan.createPreset(preset,android.os.Build.VERSION.SDK_INT,cn,tun,prefix,dnsList);
             
             Builder b=new Builder().setSession("Tsubasa Client").setMtu(mtu).setBlocking(blocking)
                     .addAddress(tun,prefix).addRoute("0.0.0.0",0);
@@ -115,7 +119,7 @@ public final class TunnelService extends VpnService {
             // All transport and intentional direct sockets originate in our own app.
             // Excluding only this app avoids recursing its sockets into the VPN.
             b.addDisallowedApplication(getPackageName());
-            if(wechat)b.addDisallowedApplication(BuildConfig.WECHAT_PACKAGE);
+            for(String pkg:bypass){if(AppBypassSettings.eligible(this,pkg))b.addDisallowedApplication(pkg);else throw new IOException("App bypass changed before connection");}
             for(String resolver:dnsList)b.addDnsServer(resolver);
             // No IPv6 addresses/routes/allowFamily: Android blocks that family.
             
@@ -131,7 +135,7 @@ public final class TunnelService extends VpnService {
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Intent stop=new Intent(this,TunnelService.class).setAction("disconnect").putExtra("origin","notification");
         PendingIntent stopPending=PendingIntent.getService(this,1,stop,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        String text=state+" · "+(activeSplit?"Precise CN/LAN":"Global")+(activeWechat?" · WeChat direct":"")+(activeUdp?" · UDP streams":"");
+        String text=state+" · "+RoutePlan.display(activePreset)+(activeWechat?" · WeChat direct":"")+(activeBypassCount>0?" · "+activeBypassCount+" bypass app(s)":"")+(activeUdp?" · UDP streams":"");
         return new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification_wing).setContentTitle("Tsubasa Client").setContentText(text).setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Disconnect",stopPending).build()).build();
     }
