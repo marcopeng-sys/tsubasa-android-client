@@ -22,7 +22,7 @@ import mobile.PacketFlow;
 public final class TunnelService extends VpnService {
     static volatile String status="Disconnected";
     static volatile boolean pathDegraded=false;
-    static volatile String healthDetail="Path health: not running";
+    static volatile String healthDetail="Path health: not running\n"+HealthSnapshot.unavailable();
     static volatile String diagnostics=Diagnostics.report("idle","READY",0,"none");
     private final AtomicBoolean stopping=new AtomicBoolean(false), started=new AtomicBoolean(false);
     private volatile ParcelFileDescriptor adapter;
@@ -45,7 +45,7 @@ public final class TunnelService extends VpnService {
         final java.util.ArrayList<String> bypass;try{bypass=AppBypassSettings.resolve(this,requested);}catch(IllegalArgumentException e){status="Invalid app bypass selection";engineBusy.set(false);stopSelf();return START_NOT_STICKY;}
         NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Tsubasa connection",NotificationManager.IMPORTANCE_LOW));
         activePreset=selectedPreset;activeWechat=bypass.contains(BuildConfig.WECHAT_PACKAGE);activeBypassCount=bypass.size();activeUdp=udp;
-        pathDegraded=false;startUnderlay();healthDetail="Path health pending · Underlay "+underlay;
+        pathDegraded=false;startUnderlay();healthDetail="Path health pending · Underlay "+underlay+"\n"+HealthSnapshot.unavailable();
         startForeground(1,notification("Connecting"));android.util.Log.i("TsubasaDiag","NOTIFICATION_STATE_CONNECTING");
         status="Connecting: Tsubasa";diagnostics=Diagnostics.report("native-start","STARTING",0,"none");
         new Thread(()->runTunnel(config,selectedPreset,bypass,udp),"vpn-worker").start();
@@ -97,7 +97,7 @@ public final class TunnelService extends VpnService {
             try { Mobile.stopTunnel(); android.util.Log.i("TsubasaDiag","STOP_NATIVE_DONE"); }
             catch(RuntimeException e){status="Connection failed: native stop";diagnostics=Diagnostics.report("native-stop",Diagnostics.category(e),android.os.SystemClock.elapsedRealtime()-startedAt,"none");android.util.Log.i("TsubasaDiag","STOP_NATIVE_ERROR");}
             finally {
-                pathDegraded=false;stopUnderlay();healthDetail="Path monitoring stopped · Last underlay "+underlay;engineBusy.set(false);
+                pathDegraded=false;stopUnderlay();healthDetail="Path monitoring stopped · Last underlay "+underlay+"\n"+HealthSnapshot.unavailable();engineBusy.set(false);
                 stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
                 if(!status.startsWith("Connection failed")){status="Disconnected";diagnostics=Diagnostics.report("stopped","OK",android.os.SystemClock.elapsedRealtime()-startedAt,"none");}
             }
@@ -143,7 +143,7 @@ public final class TunnelService extends VpnService {
         try{getSystemService(NotificationManager.class).notify(1,notification(state));android.util.Log.i("TsubasaDiag","NOTIFICATION_STATE_"+state.toUpperCase(java.util.Locale.ROOT));}
         catch(SecurityException denied){android.util.Log.i("TsubasaDiag","NOTIFICATION_NOT_VISIBLE");}
     }
-    private void updateUnderlay(){
+    private synchronized void updateUnderlay(){
         String next="UNKNOWN";
         try{
             ConnectivityManager cm=getSystemService(ConnectivityManager.class);
@@ -159,7 +159,7 @@ public final class TunnelService extends VpnService {
         }catch(RuntimeException ignored){}
         String was=underlay;underlay=next;
         if(!was.equals(next)&&!was.equals("UNKNOWN")){
-            underlayChanges.incrementAndGet();android.util.Log.i("TsubasaDiag","UNDERLAY_CHANGED "+was+" "+next);
+            underlayChanges.incrementAndGet();if(!stopping.get())healthDetail="Path health pending · Underlay "+next+"\n"+HealthSnapshot.unavailable();android.util.Log.i("TsubasaDiag","UNDERLAY_CHANGED "+was+" "+next);
         }
     }
     private void startUnderlay(){
@@ -179,26 +179,30 @@ public final class TunnelService extends VpnService {
         if(cb!=null)try{getSystemService(ConnectivityManager.class).unregisterNetworkCallback(cb);}catch(RuntimeException ignored){}
     }
     private void monitorHealth(){
-        boolean priorDegraded=false;
+        boolean priorDegraded=false;int sampleGeneration=underlayChanges.get();
         while(!stopping.get()&&Mobile.tunnelRunning()){
             updateUnderlay();
             try{
                 JSONObject reply=new JSONObject(Mobile.tunnelControl("GET","/status",""));
                 if(reply.optInt("status",503)!=200)throw new IOException("no status");
-                JSONObject body=new JSONObject(reply.getString("body"));JSONArray paths=body.optJSONArray("paths");
+                JSONObject body=new JSONObject(reply.getString("body"));
                 JSONObject stats=body.optJSONObject("stats");
-                int total=paths==null?0:paths.length(),dead=0,active=0;long sent=0,received=0,rtt=-1;
-                for(int i=0;i<total;i++){JSONObject p=paths.getJSONObject(i);if(p.optBoolean("dead"))dead++;if(p.optBoolean("active"))active++;sent+=p.optLong("sent",0);received+=p.optLong("received",0);long v=p.optLong("rtt_ms",0);if(v>0&&(rtt<0||v<rtt))rtt=v;}
+                int generation=underlayChanges.get();
+                boolean fresh=generation==sampleGeneration&&!"NONE".equals(underlay);
+                // Suppress the first snapshot after a network change. Later values
+                // are the native rolling *session* estimates, not a new-link test.
+                sampleGeneration=generation;
+                HealthSnapshot h=HealthSnapshot.read(body,fresh);
                 long up=stats==null?0:stats.optLong("bytes_up",0),down=stats==null?0:stats.optLong("bytes_down",0);
-                boolean degraded=(total>0&&dead==total)||"NONE".equals(underlay);
-                String estimate=degraded?"DEGRADED":(total==0?"UNKNOWN":"AVAILABLE");
-                String sample="Path "+estimate+" · "+active+"/"+total+" active, "+dead+" dead · Tunnel RTT (min) "+(rtt<0?"?":rtt+"ms")+"\nUnderlay "+underlay+" (changes "+underlayChanges.get()+") · Rx/Tx "+down+"/"+up+" B · path packets "+received+"/"+sent+" · flags "+safeCoreLogs();
-                if(!stopping.get()){
+                boolean degraded=(h.total>0&&h.dead==h.total)||"NONE".equals(underlay);
+                String estimate=degraded?"DEGRADED":(h.total==0?"UNKNOWN":"AVAILABLE");
+                String sample="Path "+estimate+" · "+h.active+"/"+h.total+" active, "+h.dead+" dead · Tunnel RTT (min) "+(h.minRtt<0?"—":h.minRtt+"ms")+"\nUnderlay "+underlay+" (changes "+generation+") · Rx/Tx "+down+"/"+up+" B · path packets "+h.received+"/"+h.sent+" · flags "+safeCoreLogs()+"\n"+h.detail;
+                synchronized(this){if(!stopping.get()&&generation==underlayChanges.get()){
                     healthDetail=sample;pathDegraded=degraded;
-                    android.util.Log.i("TsubasaDiag","HEALTH_SAMPLE state="+estimate+" total="+total+" active="+active+" dead="+dead+" underlay="+underlay+" rx="+received+" tx="+sent+" down="+down+" up="+up);
+                    android.util.Log.i("TsubasaDiag","HEALTH_SAMPLE state="+estimate+" total="+h.total+" active="+h.active+" dead="+h.dead+" underlay="+underlay+" rx="+h.received+" tx="+h.sent+" down="+down+" up="+up);
                     if(degraded!=priorDegraded){notifyState(degraded?"Path degraded":"Connected");priorDegraded=degraded;}
-                }
-            }catch(Exception e){if(!stopping.get()){healthDetail="Path health unavailable · Underlay "+underlay;android.util.Log.i("TsubasaDiag","HEALTH_SAMPLE_UNKNOWN");}}
+                }}
+            }catch(Exception e){synchronized(this){if(!stopping.get()){healthDetail="Path health unavailable · Underlay "+underlay+"\n"+HealthSnapshot.unavailable();android.util.Log.i("TsubasaDiag","HEALTH_SAMPLE_UNKNOWN");}}}
             try{Thread.sleep(2500);}catch(InterruptedException e){Thread.currentThread().interrupt();return;}
         }
     }
@@ -214,7 +218,7 @@ public final class TunnelService extends VpnService {
         if(!started.get()){
             status="Disconnected";diagnostics=Diagnostics.report("stopped","OK",0,"none");stopSelf();return;
         }
-        status="Disconnecting";notifyState("Disconnecting");diagnostics=Diagnostics.report("stop-requested","STOPPING",0,"none");
+        synchronized(this){healthDetail="Path monitoring stopping\n"+HealthSnapshot.unavailable();}status="Disconnecting";notifyState("Disconnecting");diagnostics=Diagnostics.report("stop-requested","STOPPING",0,"none");
         // Never block the UI thread on descriptor I/O or native shutdown.
         // Only this service instance's adapter is closed; worker owns Mobile.stopTunnel.
         new Thread(this::closeAdapter,"tsubasa-close-adapter").start();

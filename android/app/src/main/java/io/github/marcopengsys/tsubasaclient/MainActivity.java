@@ -183,7 +183,7 @@ public final class MainActivity extends Activity {
         stateBadge=text("Offline",12,LIGHT_TEXT,true);stateBadge.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(connection,stateBadge,0);
         status=text("Disconnected",17,Color.WHITE,true);add(connection,status,6);
-        health=text("Path health: not running",13,LIGHT_TEXT,false);add(connection,health,8);
+        health=text("Path health: not running\n"+HealthSnapshot.unavailable(),13,LIGHT_TEXT,false);add(connection,health,8);
         add(connection,text("VPN status is not a guarantee of reachability. No kill switch.",12,LIGHT_TEXT,false),8);
 
         LinearLayout profiles=card(box,SURFACE,BORDER);
