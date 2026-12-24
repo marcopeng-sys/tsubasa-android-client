@@ -1,15 +1,16 @@
-# Reproducible source inputs (prototype)
+# Tsubasa-only Android source build
 
-Do not use private caches or signer for public builds. This tree holds only tracked app source, synthetic tests, dependency pins and notices. A source build is intentionally explicit and fails closed on missing prerequisites. No release publication is enabled.
+Requires Linux x86_64, JDK 17, Gradle 8.13, Android SDK 35/build-tools 35.0.0, NDK 28.2.13676358, official Go 1.27.3. Set ANDROID_HOME, ANDROID_SDK_ROOT, ANDROID_NDK_HOME, and GO27. Module checksum verification remains enabled.
 
-Install JDK 17, Gradle 8.13, SDK API35, build-tools 35.0.0, NDK 28.2.13676358. Use official Go 1.27.3 for Yamabiko/gomobile and official Go 1.26.0 for sing-box. Set `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_HOME`; `GO27` and `GO26` to actual compiler paths. Keep Go module sumdb enabled. 
 ```sh
 bash scripts/build-native.sh
 bash scripts/test-host.sh
 gradle -p android --no-daemon :app:assembleDebug
+python3 smoke/verify_tsubasa_only.py android/app/build/outputs/apk/debug/app-debug.apk arm64-v8a
 ```
-The default output is ARM64. Use `-Pemulator` for x86_64 (separate package build for testing, not the previously used synthetic UI test mode). Debug signing is ephemeral and solely local. Release signing is not configured.
 
-Pin verification logs can be generated locally. For public binary distribution, complete the separate release obligations in THIRD_PARTY_NOTICES.md. The public native rebuild workflow template has not been executed against this independent repo; a private baseline app compilation does not certify it. Build outputs and dependency downloads are ignored by Git. Do not commit them.
+The default product is ARM64. Use `-Pemulator` to build x86_64 locally for a distinct runtime check. No release signing or automatic release is configured by this source-only workflow. Do not redistribute development signing keys.
 
-The APNIC allocation asset is a 5,497-prefix snapshot (from public delegation data dated 2026-12-24). Route-plan digest checking in source prevents silent changes. Allocation country is not authoritative geolocation. See APNIC Resource ranges by RIR.
+The Yamabiko source commit, Tsubasa version, exact Go module lock and gomobile input version are pinned in scripts/native-lock. The pre-existing verified Dev12 AAR that the isolated local compile can reuse has SHA256 `94af2e991db7982e799fc43c84e3e0273e6bbb3be64d04d14f22d38f2791d050`, and contains ARM64 libgojni.so SHA256 `68625d0bd538a10d3e6fa67b8f78d02edeb3145556228ab11e4968cf9f9604ec`. These are fingerprints of a previously compiled binding, not a claim a fresh toolchain will yield identical bytes. No private artifacts are required by the source rebuild script.
+
+Complete component licenses, actual source refs, and corresponding source inputs are documented in THIRD_PARTY_NOTICES.md. Tsubasa and Yamabiko are PolyForm Noncommercial source-available. No other proxy core or bridge is built into this candidate.

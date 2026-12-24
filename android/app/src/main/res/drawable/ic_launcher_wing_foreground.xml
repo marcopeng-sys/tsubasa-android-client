@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Wing remains inside the adaptive icon's safe 66dp central field. -->
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.82" android:scaleY="0.82">
+      <path android:fillColor="#F6FDFF" android:pathData="M24,67 C40,61 53,48 82,28 C79,42 71,55 58,64 L43,72 L26,79 L34,68 Z" />
+    <path android:fillColor="#43D6E6" android:pathData="M35,76 C49,72 59,63 71,53 C65,70 51,81 36,82 L28,84 Z" />
+    <path android:fillColor="#ACF6FA" android:pathData="M39,66 C54,57 64,47 74,39 C69,49 59,59 50,64 Z" />
+    </group>
+</vector>

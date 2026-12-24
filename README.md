@@ -12,8 +12,8 @@ When a network drops packets, a fast connection on paper can still feel slow. Ts
 
 - **Built for packet loss:** Tsubasa's forward error correction and multipath transport aim to keep connections moving when a link is unreliable. This costs some extra bandwidth and CPU, especially on lossy paths.
 - **An actual Android VPN:** Android VPN adapter with a simple connection screen, global routing, independent opt-in WeChat bypass, and experimental CN/LAN IP split.
-- **Bring your own server:** YAML node-list import (file or HTTPS URL), profile selection, optional encrypted on-device storage, and TLS verification by default. No bundled accounts, subscriptions, servers or keys.
-- **One place for your backup profiles:** The current source includes Tsubasa, Hysteria 2 (including bandwidth settings), VLESS REALITY, VLESS WebSocket TLS, Trojan TLS and VLESS TCP TLS Vision integration through a separate sing-box executable. Public binary distribution of a combined build is still under license review.
+- **Bring your own server:** YAML node-list import (file or HTTPS URL), profile selection, optional encrypted on-device storage, and verified HTTPS URL import by default. No bundled accounts, subscriptions, servers or keys.
+- **Tsubasa-only standalone build:** Uses the native Yamabiko Android adapter. Other proxy protocol engines and their bridge are intentionally not included in this candidate. Unsupported nodes are skipped during import; no fallback engine or account included.
 
 ## Start here
 
@@ -33,7 +33,7 @@ When a network drops packets, a fast connection on paper can still feel slow. Ts
 | Selected-line latency and transport-quality statistics | Under development |
 | Public signed APK and reproducible release verification | In preparation |
 
-The initial source version is `0.1.0-alpha.1`. The independent ARM64 app was compiled using verified existing native inputs; that does not establish a public release or a fully independent native rebuild. Global mode is currently recommended. The CN/LAN split uses a public APNIC allocation snapshot, not authoritative geolocation or domain rules. Some apps may not work in split mode. There is no kill switch or always-on guarantee. Optional UDP streams are experimental. Tsubasa transport RTT is not end-to-end application latency. No app telemetry service is included.
+This standalone source candidate is `0.1.0-alpha.2` (Tsubasa only). The ARM64 app uses pinned verified upstream native inputs; the independent native source rebuild remains a separate verification item. Global mode is currently recommended. The CN/LAN split uses a public APNIC allocation snapshot, not authoritative geolocation or domain rules. Some apps may not work in split mode. There is no kill switch or always-on guarantee. Optional UDP streams are experimental. Tsubasa transport RTT is not end-to-end application latency. No app telemetry service is included.
 
 ## Help build it
 
@@ -46,7 +46,7 @@ If you are experimenting with Tsubasa on a high-loss or unstable connection, you
 
 ## License and acknowledgements
 
-This is an independent, **noncommercial, source-available** hobby project, not an official upstream client and not an audited security product. It is not OSI-open-source. Tsubasa and Yamabiko use the PolyForm Noncommercial 1.0.0 license; their original LICENSE and Required Notices are retained. sing-box remains a separate GPL-3.0-or-later executable; it is not relicensed here. The full distribution and corresponding-source requirements must be completed before releasing any combined APK. See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [BUILD.md](BUILD.md).
+This is an independent, **noncommercial, source-available** hobby project, not an official upstream client and not an audited security product. It is not OSI-open-source. Tsubasa and Yamabiko use the PolyForm Noncommercial 1.0.0 license; their original LICENSE and Required Notices are retained. The standalone source and binary intentionally omit sing-box, HEV and their related runtime paths. The actual linked native dependency license texts and required notices are retained, and exact source/bootstrap pins are documented. Combined-engine builds are a separate project and remain under licensing review. See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [BUILD.md](BUILD.md).
 
 Thanks to [AFK-in-RL](https://github.com/AFK-in-RL) for Tsubasa and Yamabiko, and the maintainers of the other components. No affiliation or endorsement is implied.
 

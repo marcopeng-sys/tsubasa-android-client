@@ -1,22 +1,30 @@
-# Third-party components and release obligations
+# Tsubasa-only standalone: third-party notice inventory
 
-This is a SOURCE-ONLY staging tree, not a license clearance for an APK. No third-party object code is tracked.
+The candidate uses the Android Yamabiko gomobile binding and SnakeYAML. No sing-box CLI, HEV bridge, mixed-engine lifetime guard, or their source/build artifacts are included. The original two upstream PolyForm Required Notices are preserved in `LICENSE`, `NOTICE` and `licenses/`. Noncommercial personal/academic use only under the actual terms; this is source-available, not an OSI-open-source license.
 
-| Component | Pin | License / action |
+## Actual native dependency closure
+The ARM64 `libgojni.so` Go binary's embedded build metadata identifies these actual dependencies (not merely the whole go.mod graph). License/PATENTS files were read at the exact public refs and preserved in `licenses/`; `native-lock/yamabiko.go.mod` and `native-lock/yamabiko.go.sum` pin the module graph. The original source itself is available from the exact pinned upstream refs.
+
+| Module | Exact source input | License and notices |
 | --- | --- | --- |
-| Yamabiko | v310.34 / 90e58af184911a80f76281f2c586c2ca544f3592 | PolyForm Noncommercial 1.0.0, Required Notice retained |
-| Tsubasa | v1.310.34 | PolyForm Noncommercial 1.0.0, Required Notice retained |
-| sing-box CLI | dd41fd809165ededc39f55d8017713cc7a223b30 (1.14.11) | GPL-3.0-or-later, separate executable; complete corresponding source and actual build recipe required before object-code distribution |
-| HEV SOCKS5 tunnel | 2.21.0 / 74a76b9eca60f34b72f333f8664d353a0c9adf20 | MIT; preserve license and audit embedded lwIP, libyaml and task-system submodule notices |
-| SnakeYAML | 2.7 | Apache-2.0; include license and actual artifact notices |
-| Go/gomobile | Go 1.27.3 and Go 1.26.0; x/mobile v0.0.0-20261210021432-8278c22f72ca | Go and golang.org/x BSD-style license; enumerate actual linked modules and preserve appropriate license texts |
-| APNIC CIDR snapshot | 2026-12-24, 5,497 ranges | factual public allocation mapping; cite APNIC; not authoritative current address geography |
+| [Yamabiko](https://github.com/AFK-in-RL/yamabiko/tree/90e58af184911a80f76281f2c586c2ca544f3592) | v310.34, commit 90e58af184911a80f76281f2c586c2ca544f3592 | PolyForm Noncommercial 1.0.0; Required Notice |
+| [Tsubasa](https://github.com/AFK-in-RL/tsubasa/tree/v1.310.34) | v1.310.34 | PolyForm Noncommercial 1.0.0; Required Notice |
+| [Google btree](https://github.com/google/btree/tree/v1.1.3) | v1.1.3 | Apache-2.0 |
+| [SagerNet gVisor](https://github.com/SagerNet/gvisor/tree/v0.0.0-20250811.0-sing-box-mod.1) | v0.0.0-20250811.0-sing-box-mod.1 | Apache-2.0 with additional included third-party terms (full upstream LICENSE) |
+| [Go](https://github.com/golang/go/tree/go1.27.3) | go1.27.3 | BSD-style + PATENTS |
+| [x/crypto](https://github.com/golang/crypto/tree/v0.61.0) | v0.61.0 | BSD-style + PATENTS |
+| [x/mobile](https://github.com/golang/mobile/tree/8278c22f72ca) | v0.0.0-20261210021432-8278c22f72ca | BSD-style + PATENTS |
+| [x/net](https://github.com/golang/net/tree/v0.65.0) | v0.65.0 | BSD-style + PATENTS |
+| [x/sys](https://github.com/golang/sys/tree/v0.51.0) | v0.51.0 | BSD-style + PATENTS |
+| [x/time](https://github.com/golang/time/tree/v0.16.0) | v0.16.0 | BSD-style + PATENTS |
+| [SnakeYAML](https://github.com/snakeyaml/snakeyaml) | 2.7 | Apache-2.0; exact version license in app assets and NOTICE |
+| [APNIC allocation data](https://www.apnic.net/manage-ip/manage-resources/address-status/by-rir/) | public factual CIDR snapshot 2026-12-24, 5,497 prefixes | Attribution retained; allocation country is not current geolocation |
 
-Exact pinned primary LICENSE/NOTICE texts are in `licenses/` and SnakeYAML in the app assets. GPL-3 full text is included. Attribution links: [Yamabiko](https://github.com/AFK-in-RL/yamabiko), [Tsubasa](https://github.com/AFK-in-RL/tsubasa), [sing-box](https://github.com/SagerNet/sing-box), [HEV](https://github.com/heiher/hev-socks5-tunnel), [SnakeYAML](https://github.com/snakeyaml/snakeyaml), [APNIC data and methodology](https://www.apnic.net/manage-ip/manage-resources/address-status/by-rir/), [registry exchange format](https://www.apnic.net/about-apnic/corporate-documents/documents/resource-guidelines/rir-statistics-exchange-format/).
+No standalone NOTICE file was returned for btree or gVisor at the exact public refs; their full LICENSE texts, including any additional terms, are retained. The gVisor module-version suffix does not make it the GPL sing-box executable. This engineering inventory confirms the standalone candidate has no bundled GPL proxy core; it is not a personalized legal opinion about every dependency.
 
-## Release gate (must not be bypassed)
-1. Obtain/preserve correct distribution rights and the noncommercial restriction. PolyForm's source availability does not turn other combined components into PolyForm works; GPL must remain unrestricted under its terms. Confirm whether the separate on-device CLI with local SOCKS IPC is mere aggregation or a combined work. If uncertain, ship separate independently acquired components where feasible or obtain compatible licensing from relevant holders. No combined APK is cleared merely because a process boundary exists.
-2. For every distributed binary, produce immutable corresponding source for the exact build, including all required scripts, dependencies and any modifications, distributed according to its license. A URL to latest upstream is not enough. Pin/retain the specific source, build recipe and redistributable source companion at release time; no credentials.
-3. Collect all transitive third-party notices and verify APK asset inclusion for the actual output. Do not assume this list is complete. Check HEV's embedded submodules, Go modules, native build flags/dependencies, Java JAR notices and Android licensing requirements.
-4. Authorize a separate public signing identity and validate the exact resulting APK. No existing private signer is used here.
-5. Re-run emulator/physical device regression and security/privacy review, including routing limitations. No release upload/public artifact until this gate is satisfied.
+## Distribution controls
+
+- Preserve actual LICENSE/NOTICE/PATENTS texts in the APK and matching source tree.
+- Publish actual native source pins, module lock, verified cached AAR SHA256 and exact build instructions so users can fetch corresponding source from upstream. The independent source rebuild can be repeated with the pinned recipe. Do not claim byte-identical reproducibility without a fresh run.
+- The first standalone binary must use a dedicated public signer, verified APK signature and explicit owner approval of release. No existing personal signing material or server endpoints are part of this project.
+- Verify the actual APK contains only the intended native library and no mixed-engine code. Public binary release is an alpha, not a privacy/no-leak or security-audit claim.

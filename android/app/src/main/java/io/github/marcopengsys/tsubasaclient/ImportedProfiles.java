@@ -25,7 +25,6 @@ final class ImportedProfiles {
     static final class Entry {
         final String id,name,slot;final JSONObject form;
         Entry(String id,String name,String slot,JSONObject form){this.id=id;this.name=name;this.slot=slot;this.form=form;}
-        boolean insecure(){return form.optBoolean("insecure",false);}
     }
     private static AtomicFile file(Context c){return new AtomicFile(new File(c.getFilesDir(),FILENAME));}
     private static SecretKey key(boolean create)throws Exception{
@@ -62,7 +61,7 @@ final class ImportedProfiles {
                 JSONObject o=arr.getJSONObject(i);String id=o.getString("id"),name=o.getString("name"),slot=o.getString("slot");
                 if(!id.matches("[0-9a-f-]{36}")||!ids.add(id)||name.length()>160||name.isEmpty())throw new IOException("Catalog item invalid");
                 JSONObject form=o.getJSONObject("form");
-                if(Profile.TSUBASA.equals(slot))Profile.validateTsubasa(form);else Profile.make(slot,form,form.optBoolean("insecure",false));
+                if(!Profile.TSUBASA.equals(slot))throw new IOException("Unsupported saved protocol");Profile.validateTsubasa(form);
                 entries.add(new Entry(id,name,slot,form));
             }
             return entries;
@@ -72,6 +71,7 @@ final class ImportedProfiles {
         List<Entry> entries=read(c);
         int added=0;
         for(YamlImport.Item item:input){
+            if(!Profile.TSUBASA.equals(item.slot))throw new IOException("Unsupported imported protocol");Profile.validateTsubasa(item.form);
             boolean duplicate=false;
             for(Entry prior:entries)if(prior.name.equals(item.name)&&prior.slot.equals(item.slot)&&prior.form.toString().equals(item.form.toString())){duplicate=true;break;}
             if(duplicate)continue;

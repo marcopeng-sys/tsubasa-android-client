@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- White alpha-mask, not a colored launcher icon. -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M2,16 C7,14 12,9 22,3 C21,8 18,12 14,15 L8,18 L2,20 L5,16 Z M6,20 C12,18 16,14 19,11 C17,17 12,21 6,22 L3,22 Z" />
+</vector>

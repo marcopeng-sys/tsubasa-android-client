@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
     private ImportedProfiles.Entry activeImported;
     private boolean importing;
     private static final int IMPORT_FILE=101;
-    private static final String[] PROFILE_LABELS={"Tsubasa","Hysteria2","Hysteria2 (bandwidth)","VLESS REALITY","VLESS WebSocket TLS","Trojan TLS","VLESS TCP TLS Vision"};
+    private static final String[] PROFILE_LABELS={"Tsubasa"};
     private Button connectButton, disconnectButton;
     private ScrollView scroll;
     private String displayedState="";
@@ -39,12 +39,12 @@ public final class MainActivity extends Activity {
             DARK=0xff142C42, LIGHT_TEXT=0xffE0EDF3, GREEN_LIGHT=0xffADEAD8,
             AMBER_LIGHT=0xffFFE2A8, ERROR=0xff8B2837;
     private LinearLayout focusSink;
-    private String pending, pendingEngine, pendingSlot;
+    private String pending, pendingSlot;
     private JSONObject pendingForm;
     private boolean pendingRemember;
     private LinearLayout profileFields;
-    private Spinner protocol,encoding;
-    private CheckBox remember,udp,insecure,udpStreams;
+    private Spinner protocol;
+    private CheckBox remember,udpStreams;
     private final Map<String,EditText> fields=new LinkedHashMap<>();
     private String activeSlot;
     private boolean settingRemember;
@@ -143,15 +143,6 @@ public final class MainActivity extends Activity {
             case "inner":return "Assigned address";
             case "dns":return "Tunnel DNS";
             case "password":return "Authentication";
-            case "obfsPassword":return "Obfuscation (optional)";
-            case "sni":return "TLS identity";
-            case "uuid":return "Client identity";
-            case "up":return "Upload limit";
-            case "down":return "Download limit";
-            case "publicKey":return "Server public key";
-            case "shortId":return "Short ID";
-            case "wsPath":return "WebSocket path";
-            case "wsHost":return "WebSocket HTTP host";
             default:return hint;
         }
     }
@@ -194,10 +185,10 @@ public final class MainActivity extends Activity {
         add(connection,text("VPN status is not a guarantee of reachability. No kill switch.",12,LIGHT_TEXT,false),8);
 
         LinearLayout profiles=card(box,SURFACE,BORDER);
-        section(profiles,"Profile","Select a manual profile or an imported backup node.");
+        section(profiles,"Profile","Select a manual Tsubasa profile or import a Tsubasa node.");
         protocol=new Spinner(this);protocol.setContentDescription("Protocol");
         ArrayAdapter<String> choices=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,PROFILE_LABELS);
-        choices.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);protocol.setAdapter(choices);styleSpinner(protocol);add(profiles,protocol,6);
+        choices.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);protocol.setAdapter(choices);styleSpinner(protocol);protocol.setEnabled(false);add(profiles,protocol,6);
         profileSource=text("Manual profile",13,MUTED,false);add(profiles,profileSource,4);
         Button imported=action("Imported profiles",false,false);add(profiles,imported,8);imported.setOnClickListener(v->chooseImported());
         LinearLayout importActions=new LinearLayout(this);importActions.setOrientation(LinearLayout.HORIZONTAL);
@@ -222,10 +213,10 @@ public final class MainActivity extends Activity {
         add(routing,text(supported?"Global recommended. Experimental CN/LAN routes by IP allocation, not domain; some app features may fail. DNS tunneled.":"Global recommended. CN/LAN split requires Android 13+.",12,MUTED,false),8);
 
         LinearLayout settings=card(box,SURFACE,BORDER);
-        section(settings,"Connection details","Only fields for the selected profile are shown.");
+        section(settings,"Connection details","Enter your own authorized Tsubasa server settings.");
         profileFields=column();add(settings,profileFields,0);
         remember=new CheckBox(this);remember.setText("Remember this profile (encrypted)");styleCheck(remember);add(settings,remember,8);
-        add(settings,text("Credentials are saved only if you choose Remember and connect.",12,MUTED,false),0);
+        add(settings,text("Manual credentials are saved only with Remember and Connect; imported profiles only after review.",12,MUTED,false),0);
         remember.setOnCheckedChangeListener((v,checked)->{
             if(settingRemember||checked||activeSlot==null)return;
             if(!RememberedProfile.forget(this,activeSlot))Toast.makeText(this,"Could not forget saved profile",Toast.LENGTH_LONG).show();
@@ -269,45 +260,14 @@ public final class MainActivity extends Activity {
         CheckBox c=new CheckBox(this);c.setText(label);c.setChecked(checked);c.setSaveEnabled(false);styleCheck(c);add(profileFields,c,6);return c;
     }
     private void showProfile(String slot,boolean restore){
-        activeSlot=slot;profileFields.removeAllViews();fields.clear();udp=null;insecure=null;encoding=null;udpStreams=null;
+        activeSlot=slot;profileFields.removeAllViews();fields.clear();udpStreams=null;
         endpoint=entry("endpoint","VPS hostname:port",false,"");
-        if(Profile.TSUBASA.equals(slot)){
+        {
             inner=entry("inner","Assigned inner IPv4/CIDR",false,"");
             dns=entry("dns","Tunnel DNS IPv4",false,"");
             password=entry("password","Server pre-shared password",true,"");
             udpStreams=toggle("UDP streams (experimental)",getPreferences(MODE_PRIVATE).getBoolean("udpStreams",false));
             udpStreams.setOnCheckedChangeListener((v,checked)->{if(activeImported==null)getPreferences(MODE_PRIVATE).edit().putBoolean("udpStreams",checked).apply();});
-        }else{
-            entry("sni","TLS server name",false,"");
-            if(Profile.HY2.equals(Profile.engine(slot))){
-                entry("password","HY2 password",true,"");entry("obfsPassword","Salamander password (optional)",true,"");
-                if(Profile.HY2_BW.equals(slot)){entry("up","Upload Mbps",false,"");entry("down","Download Mbps",false,"");}
-                insecure=toggle("Allow unverified TLS (unsafe)",false);
-            }else if(Profile.TROJAN.equals(slot)){
-                entry("password","Trojan password",true,"");insecure=toggle("Allow unverified TLS (unsafe)",false);
-            }else if(Profile.VLESS_TCP_VISION.equals(slot)){
-                entry("uuid","VLESS UUID",true,"");insecure=toggle("Allow unverified TLS (unsafe)",false);
-            }else{
-                entry("uuid","VLESS UUID",true,"");
-                if(Profile.REALITY.equals(slot)){entry("publicKey","REALITY public key",false,"");entry("shortId","REALITY short ID (hex)",false,"");}
-                else{
-                    entry("wsPath","WebSocket path",false,"");entry("wsHost","WebSocket Host",false,"");
-                    TextView name=text("Packet encoding",13,MUTED,true);add(profileFields,name,10);
-                    encoding=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,new String[]{"xudp","packetaddr","none"});
-                    a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);encoding.setAdapter(a);encoding.setSaveEnabled(false);styleSpinner(encoding);add(profileFields,encoding,4);
-                }
-            }
-            udp=toggle("UDP enabled",true);
-            if(BuildConfig.MULTICORE_TEST){
-                entry("testCa","Synthetic CA PEM base64 (CI only)",false,"");
-                EditText importBox=new EditText(this);importBox.setHint("Synthetic form JSON base64 (CI only)");importBox.setContentDescription("Synthetic form JSON base64 (CI only)");importBox.setSaveEnabled(false);importBox.setSingleLine();importBox.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);styleInput(importBox);add(profileFields,importBox,8);
-                Button applyFixture=action("Populate synthetic form (CI only)",false,false);add(profileFields,applyFixture,8);
-                applyFixture.setOnClickListener(v->{try{
-                    String raw=importBox.getText().toString().trim();if(raw.length()>30000)throw new IllegalArgumentException();
-                    applyForm(new JSONObject(new String(android.util.Base64.decode(raw,android.util.Base64.DEFAULT),java.nio.charset.StandardCharsets.UTF_8)));
-                    importBox.setText("");android.util.Log.i("TsubasaDiag","PROFILE_FIXTURE_POPULATED");
-                }catch(Exception bad){Toast.makeText(this,"Invalid synthetic fixture",Toast.LENGTH_SHORT).show();}});
-            }
         }
         settingRemember=true;remember.setChecked(false);
         if(restore&&RememberedProfile.exists(this,slot))try{
@@ -320,21 +280,15 @@ public final class MainActivity extends Activity {
             String value=form.getString(f.getKey());if(value.length()>18000)throw new IllegalArgumentException();f.getValue().setText(value);
         }
         if(udpStreams!=null&&form.has("udpStreams"))udpStreams.setChecked(form.optBoolean("udpStreams",false));
-        if(udp!=null)udp.setChecked(form.optBoolean("udp",true));
-        if(insecure!=null)insecure.setChecked(form.optBoolean("insecure",false));
-        if(encoding!=null){String v=form.optString("packetEncoding","xudp");encoding.setSelection("packetaddr".equals(v)?1:"".equals(v)?2:0);}
     }
     private JSONObject gatherForm() throws Exception{
         JSONObject j=new JSONObject();
         for(Map.Entry<String,EditText> f:fields.entrySet()){
-            String value=f.getValue().getText().toString();int max=f.getKey().equals("testCa")?16384:2048;
+            String value=f.getValue().getText().toString();int max=2048;
             if(value.length()>max)throw new IllegalArgumentException("Profile field too long");
             j.put(f.getKey(),value);
         }
         if(udpStreams!=null)j.put("udpStreams",udpStreams.isChecked());
-        if(udp!=null)j.put("udp",udp.isChecked());
-        if(insecure!=null)j.put("insecure",insecure.isChecked());
-        if(encoding!=null)j.put("packetEncoding",encoding.getSelectedItemPosition()==0?"xudp":encoding.getSelectedItemPosition()==1?"packetaddr":"");
         return j;
     }
     private void connect(){
@@ -342,29 +296,24 @@ public final class MainActivity extends Activity {
         if(TunnelService.busy()||TunnelService.status.startsWith("Connecting")){Toast.makeText(this,"Disconnect the current session before changing profiles.",Toast.LENGTH_LONG).show();return;}
         final String slot=activeSlot;final JSONObject form;
         try{form=gatherForm();}catch(Exception e){reject("Profile field too long");return;}
-        if(!Profile.TSUBASA.equals(slot)&&!form.optBoolean("udp",true)){reject("UDP required for DNS in this preview");return;}
-        // Imported or saved insecure settings always require fresh per-connection approval.
-        if(form.optBoolean("insecure",false)){
-            try{Profile.make(slot,form,true);}catch(Exception e){reject(safeError(e));return;}
-            new android.app.AlertDialog.Builder(this).setTitle("Unverified TLS").setMessage("Certificate verification is disabled. An intermediary may impersonate your VPN server. Continue for this connection only?")
-                .setNegativeButton("Cancel",null).setPositiveButton("Connect anyway",(d,w)->prepareConnection(slot,form,true)).show();
-        }else prepareConnection(slot,form,false);
+        if(!Profile.TSUBASA.equals(slot)){reject("Unsupported protocol");return;}
+        prepareConnection(slot,form);
     }
     private String safeError(Exception e){return e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().startsWith("Invalid ")?e.getMessage():"Invalid profile fields";}
     private void reject(String message){android.util.Log.i("TsubasaDiag","PROFILE_VALIDATION_REJECTED");Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
-    private void prepareConnection(String slot,JSONObject form,boolean unsafeConfirmed){
-        pendingUdp=Profile.TSUBASA.equals(slot)&&udpStreams!=null&&udpStreams.isChecked();
+    private void prepareConnection(String slot,JSONObject form){
+        pendingUdp=udpStreams!=null&&udpStreams.isChecked();
         try{
-            if(Profile.TSUBASA.equals(slot)){
+            {
                 String[] validated=Profile.validateTsubasa(form);
                 String[] ep={validated[0],validated[1]};String pw=validated[2],tun=validated[3],resolver=validated[4];
                 pending = "password = "+Toml.quote(pw)+"\nexits = ["+Toml.quote("main="+ep[0]+":"+ep[1])+"]\nactive = \"main\"\ntun-addr = "+Toml.quote(tun)+"\ntransport = \"udp\"\npaths = 4\ndns = ["+Toml.quote(resolver)+"]\n[fec]\nenabled = true\n[obfs]\nenabled = true\n[route]\ndomestic = \"none\"\nsplit = \"client\"\nipv6 = \"block\"\n[streams]\ntcp = true\nudp = "+(pendingUdp?"true":"false")+"\n";
-            }else pending=Profile.make(slot,form,unsafeConfirmed).toString();
+            }
         }catch(Exception e){pending=null;reject(safeError(e));return;}
         pendingSplit=splitMode.isChecked();pendingWechat=wechatDirect.isChecked();
         if(pendingWechat&&!wechatInstalled()){pending=null;updateWechat();reject("WeChat not installed; reconnect without this switch.");return;}
         if(pendingSplit&&android.os.Build.VERSION.SDK_INT<RoutePlan.MIN_SPLIT_API){pending=null;reject("CN/LAN direct requires Android 13+");return;}
-        pendingEngine=Profile.engine(slot);pendingSlot=slot;pendingForm=form;pendingRemember=activeImported==null&&slot.equals(activeSlot)&&remember.isChecked();
+        pendingSlot=slot;pendingForm=form;pendingRemember=activeImported==null&&slot.equals(activeSlot)&&remember.isChecked();
         dismissInput();
         if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED && !getPreferences(MODE_PRIVATE).getBoolean("notificationAsked",false)){
             getPreferences(MODE_PRIVATE).edit().putBoolean("notificationAsked",true).apply();
@@ -388,17 +337,15 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==IMPORT_FILE){if(result==RESULT_OK&&data!=null&&data.getData()!=null){android.net.Uri uri=data.getData();if(!"content".equals(uri.getScheme())){importNotice("Unsupported file source");return;}beginImport(()->{try(java.io.InputStream in=getContentResolver().openInputStream(uri)){return YamlImport.read(in);}});}return;}if(request==99){if(result==RESULT_OK)startTunnel(); else {pending=null;pendingForm=null;TunnelService.status="VPN permission not granted";TunnelService.diagnostics=Diagnostics.report("consent","DENIED",0,"none");}}}
     private void startTunnel(){
         if(pending==null)return;Intent i=new Intent(this,TunnelService.class).putExtra("config",pending).putExtra("cnSplit",pendingSplit).putExtra("wechatDirect",pendingWechat).putExtra("udpStreams",pendingUdp);
-        if(!Profile.TSUBASA.equals(pendingEngine))i.putExtra("engine",pendingEngine);
         final String slot=pendingSlot;
         if(pendingRemember && pendingForm!=null)try{
-            // Synthetic CA is an isolated CI-only field, never persist it.
-            pendingForm.remove("testCa");RememberedProfile.save(this,slot,pendingForm);
+            RememberedProfile.save(this,slot,pendingForm);
             getPreferences(MODE_PRIVATE).edit().putString("lastProtocol",slot).apply();
             android.util.Log.i("TsubasaDiag","PROFILE_ENCRYPTED_SAVE_OK");
         }catch(Exception e){Toast.makeText(this,"Could not save profile; connection will continue",Toast.LENGTH_LONG).show();}
         pending=null;pendingForm=null;
-        if(!pendingRemember&&activeImported==null&&slot.equals(activeSlot))for(String key:new String[]{"password","obfsPassword","uuid"})if(fields.containsKey(key))fields.get(key).setText("");
-        dismissInput();if(scroll!=null)scroll.smoothScrollTo(0,0);TunnelService.status="Connecting: "+pendingEngine;try{startForegroundService(i);}catch(Exception e){TunnelService.status="Connection failed: service startup";TunnelService.diagnostics=Diagnostics.report("service-start",Diagnostics.category(e),0,"none");}
+        if(!pendingRemember&&activeImported==null&&slot.equals(activeSlot))for(String key:new String[]{"password"})if(fields.containsKey(key))fields.get(key).setText("");
+        dismissInput();if(scroll!=null)scroll.smoothScrollTo(0,0);TunnelService.status="Connecting: Tsubasa";try{startForegroundService(i);}catch(Exception e){TunnelService.status="Connection failed: service startup";TunnelService.diagnostics=Diagnostics.report("service-start",Diagnostics.category(e),0,"none");}
     }
         private void importNotice(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
     private String profileLabel(String slot){
@@ -435,7 +382,7 @@ public final class MainActivity extends Activity {
         if(result.otherSectionsIgnored)message.append("Only inline proxy nodes are imported; all other configuration (including rules/providers) is ignored.\n");
         if(!result.accepted.isEmpty()){
             message.append("\nReady to save locally:\n");
-            for(YamlImport.Item item:result.accepted)message.append("• ").append(item.name).append(" — ").append(profileLabel(item.slot)).append(item.insecure()?" ⚠ Unverified TLS; confirmation required":"").append("\n");
+            for(YamlImport.Item item:result.accepted)message.append("• ").append(item.name).append(" — ").append(profileLabel(item.slot)).append("\n");
         }
         if(!result.skipped.isEmpty()){
             message.append("\nNot imported:\n");
@@ -462,7 +409,7 @@ public final class MainActivity extends Activity {
             String[] labels=new String[entries.size()];
             for(int i=0;i<labels.length;i++){
                 ImportedProfiles.Entry e=entries.get(i);
-                labels[i]=(i+1)+". "+e.name+" — "+profileLabel(e.slot)+(e.insecure()?" • TLS warning":"");
+                labels[i]=(i+1)+". "+e.name+" — "+profileLabel(e.slot);
             }
             new android.app.AlertDialog.Builder(this).setTitle("Choose imported profile").setItems(labels,(d,which)->selectImported(entries.get(which))).setNegativeButton("Cancel",null).show();
         }catch(Exception failed){importNotice("Encrypted imported catalog unavailable; nothing changed");}
@@ -472,12 +419,12 @@ public final class MainActivity extends Activity {
             int index=java.util.Arrays.asList(Profile.SLOTS).indexOf(e.slot);if(index<0)throw new IllegalArgumentException();
             activeImported=null;protocol.setSelection(index);showProfile(e.slot,false);activeImported=e;applyForm(e.form);
             protocol.setEnabled(false);remember.setEnabled(false);manualButton.setVisibility(View.VISIBLE);
-            profileSource.setText("Imported: "+e.name+"\n"+profileLabel(e.slot)+(e.insecure()?" • Unverified TLS warning":"")+"\nEdits apply to this connection only.");
+            profileSource.setText("Imported: "+e.name+"\n"+profileLabel(e.slot)+"\nEdits apply to this connection only.");
             forgetButton.setText("Remove imported profile");
         }catch(Exception impossible){manualProfile();importNotice("Imported profile unavailable");}
     }
     private void manualProfile(){
-        activeImported=null;protocol.setEnabled(true);remember.setEnabled(true);manualButton.setVisibility(View.GONE);
+        activeImported=null;protocol.setEnabled(false);remember.setEnabled(true);manualButton.setVisibility(View.GONE);
         profileSource.setText("Manual profile");forgetButton.setText("Forget saved profile");
         int index=protocol.getSelectedItemPosition();if(index<0||index>=Profile.SLOTS.length)index=0;
         showProfile(Profile.SLOTS[index],true);

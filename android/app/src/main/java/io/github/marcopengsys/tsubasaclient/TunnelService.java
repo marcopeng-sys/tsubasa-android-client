@@ -33,28 +33,24 @@ public final class TunnelService extends VpnService {
     private volatile String underlay="UNKNOWN";
     private volatile ConnectivityManager.NetworkCallback underlayCallback;
     private final java.util.concurrent.atomic.AtomicInteger underlayChanges=new java.util.concurrent.atomic.AtomicInteger();
-    private volatile String activeEngine="tsubasa";
-    private volatile ProxyCore activeProxy;
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent!=null && "disconnect".equals(intent.getAction())){if("notification".equals(intent.getStringExtra("origin")))android.util.Log.i("TsubasaDiag","NOTIFICATION_STOP_ACTION");requestStop(); return START_NOT_STICKY;}
         if(!started.compareAndSet(false,true)) return START_NOT_STICKY;
         if(!engineBusy.compareAndSet(false,true)){status="Previous connection is stopping; try again.";diagnostics=Diagnostics.report("service-start","ENGINE_BUSY",0,"none");stopSelf();return START_NOT_STICKY;}
         if(intent==null || intent.getStringExtra("config")==null){engineBusy.set(false);stopSelf();return START_NOT_STICKY;}
-        String config=intent.getStringExtra("config");String selected=intent.getStringExtra("engine");activeEngine=selected==null?"tsubasa":selected;boolean split=intent.getBooleanExtra("cnSplit",false);boolean wechat=intent.getBooleanExtra("wechatDirect",false);boolean udp="tsubasa".equals(activeEngine)&&intent.getBooleanExtra("udpStreams",false);intent.removeExtra("config");intent.removeExtra("engine");intent.removeExtra("udpStreams");
+        String config=intent.getStringExtra("config");boolean split=intent.getBooleanExtra("cnSplit",false);boolean wechat=intent.getBooleanExtra("wechatDirect",false);boolean udp=intent.getBooleanExtra("udpStreams",false);intent.removeExtra("config");intent.removeExtra("udpStreams");
         NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Tsubasa connection",NotificationManager.IMPORTANCE_LOW));
         activeSplit=split;activeWechat=wechat;activeUdp=udp;
-        pathDegraded=false;if("tsubasa".equals(activeEngine)){startUnderlay();healthDetail="Path health pending · Underlay "+underlay;}else healthDetail="Relay readiness pending · remote path health not monitored";
+        pathDegraded=false;startUnderlay();healthDetail="Path health pending · Underlay "+underlay;
         startForeground(1,notification("Connecting"));android.util.Log.i("TsubasaDiag","NOTIFICATION_STATE_CONNECTING");
-        status="Connecting: "+activeEngine;diagnostics=Diagnostics.report("native-start","STARTING",0,"none");
-        final String engine=activeEngine;
-        new Thread(()->{if("tsubasa".equals(engine))runTunnel(config,split,wechat,udp);else runProxy(config,engine,split,wechat);},"vpn-worker").start();
+        status="Connecting: Tsubasa";diagnostics=Diagnostics.report("native-start","STARTING",0,"none");
+        new Thread(()->runTunnel(config,split,wechat,udp),"vpn-worker").start();
         return START_NOT_STICKY;
     }
     private void runTunnel(String config,boolean split,boolean wechat,boolean udp){
         long startedAt=android.os.SystemClock.elapsedRealtime(); String phase="native-start";
         try{
             if(stopping.get())return;
-            ProxyCore.cleanupStale(this);
             Mobile.logs();
             String json=Mobile.startTunnel(config,"",new PacketFlow(){
                 @Override public void writePacket(byte[] packet){
@@ -143,48 +139,12 @@ public final class TunnelService extends VpnService {
             return new VpnSetup(fd,plan,planMs,establishMs);
 
     }
-    private void runProxy(String config,String kind,boolean split,boolean wechat){
-        final long startedAt=android.os.SystemClock.elapsedRealtime(); String phase="proxy-start";
-        ProxyCore core=null;
-        try{
-            core=new ProxyCore(this,stopping); activeProxy=core;
-            if(stopping.get())return;
-            core.start(config,kind); config=null;
-            if(stopping.get())return;
-            phase="route-install";status="Preparing Android VPN";
-            VpnSetup setup=establishVpn(split,wechat,ProxyCore.TUN,ProxyCore.PREFIX,java.util.Collections.singletonList(ProxyCore.DNS),ProxyCore.MTU,false);
-            if(stopping.get())return;
-            phase="bridge-start";core.startBridge(setup.fd);
-            if(stopping.get())return;
-            phase="proxy-loop";
-            status="Connected • IPv4 VPN\n"+(split?"CN/LAN direct (IP)":"Global")+" • "+setup.plan.excluded.size()+" excluded prefixes"+(wechat?"\nWeChat: always direct":"")+"\nProtocol: "+kind;
-            healthDetail="Initial relay readiness verified · ongoing remote path health not monitored";
-            notifyState("Connected");
-            android.util.Log.i("TsubasaDiag","ROUTE_MODE="+(split?"CN_LAN":"GLOBAL")+" EXCLUDES="+setup.plan.excluded.size()+" PLAN_MS="+setup.planMs+" ESTABLISH_MS="+setup.establishMs+" TOTAL_MS="+(android.os.SystemClock.elapsedRealtime()-startedAt)+" ENGINE="+kind.toUpperCase(java.util.Locale.ROOT));
-            diagnostics=Diagnostics.report("connected","OK",android.os.SystemClock.elapsedRealtime()-startedAt,"none");
-            core.awaitStop();
-        }catch(Exception|LinkageError e){
-            if(!stopping.get()){
-                String error=(e instanceof IOException && e.getMessage()!=null && e.getMessage().matches("[A-Z_]+"))?e.getMessage():Diagnostics.category(e);
-                status="Connection failed: "+phase+" / "+error;
-                android.util.Log.i("TsubasaDiag","PROXY_CONNECTION_FAILED "+error);
-                diagnostics=Diagnostics.report(phase,error,android.os.SystemClock.elapsedRealtime()-startedAt,"none");
-            }
-        }finally{
-            stopping.set(true);android.util.Log.i("TsubasaDiag","STOP_NATIVE_BEGIN");
-            try{if(core!=null)core.close();android.util.Log.i("TsubasaDiag","STOP_NATIVE_DONE");}
-            catch(Exception e){status="Connection failed: proxy stop";diagnostics=Diagnostics.report("proxy-stop","CORE_CLEANUP_FAILED",android.os.SystemClock.elapsedRealtime()-startedAt,"none");android.util.Log.i("TsubasaDiag","STOP_NATIVE_ERROR");}
-            finally{activeProxy=null;closeAdapter();pathDegraded=false;healthDetail="Proxy path monitoring: not running";engineBusy.set(false);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
-                if(!status.startsWith("Connection failed")){status="Disconnected";diagnostics=Diagnostics.report("stopped","OK",android.os.SystemClock.elapsedRealtime()-startedAt,"none");}
-            }
-        }
-    }
     private Notification notification(String state){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Intent stop=new Intent(this,TunnelService.class).setAction("disconnect").putExtra("origin","notification");
         PendingIntent stopPending=PendingIntent.getService(this,1,stop,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        String text=state+" · "+(!"tsubasa".equals(activeEngine)?activeEngine+" · ":"")+(activeSplit?"CN/LAN direct":"Global")+(activeWechat?" · WeChat direct":"")+(activeUdp?" · UDP streams":"");
-        return new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("Tsubasa Client").setContentText(text).setContentIntent(open)
+        String text=state+" · "+(activeSplit?"CN/LAN direct":"Global")+(activeWechat?" · WeChat direct":"")+(activeUdp?" · UDP streams":"");
+        return new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification_wing).setContentTitle("Tsubasa Client").setContentText(text).setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Disconnect",stopPending).build()).build();
     }
     private void notifyState(String state){
@@ -240,7 +200,7 @@ public final class TunnelService extends VpnService {
                 long up=stats==null?0:stats.optLong("bytes_up",0),down=stats==null?0:stats.optLong("bytes_down",0);
                 boolean degraded=(total>0&&dead==total)||"NONE".equals(underlay);
                 String estimate=degraded?"DEGRADED":(total==0?"UNKNOWN":"AVAILABLE");
-                String sample="Path "+estimate+" · "+active+"/"+total+" active, "+dead+" dead · RTT "+(rtt<0?"?":rtt+"ms")+"\nUnderlay "+underlay+" (changes "+underlayChanges.get()+") · Rx/Tx "+down+"/"+up+" B · path packets "+received+"/"+sent+" · flags "+safeCoreLogs();
+                String sample="Path "+estimate+" · "+active+"/"+total+" active, "+dead+" dead · Tunnel RTT (min) "+(rtt<0?"?":rtt+"ms")+"\nUnderlay "+underlay+" (changes "+underlayChanges.get()+") · Rx/Tx "+down+"/"+up+" B · path packets "+received+"/"+sent+" · flags "+safeCoreLogs();
                 if(!stopping.get()){
                     healthDetail=sample;pathDegraded=degraded;
                     android.util.Log.i("TsubasaDiag","HEALTH_SAMPLE state="+estimate+" total="+total+" active="+active+" dead="+dead+" underlay="+underlay+" rx="+received+" tx="+sent+" down="+down+" up="+up);
@@ -264,8 +224,7 @@ public final class TunnelService extends VpnService {
         status="Disconnecting";notifyState("Disconnecting");diagnostics=Diagnostics.report("stop-requested","STOPPING",0,"none");
         // Never block the UI thread on descriptor I/O or native shutdown.
         // Only this service instance's adapter is closed; worker owns Mobile.stopTunnel.
-        if("tsubasa".equals(activeEngine))new Thread(this::closeAdapter,"tsubasa-close-adapter").start();
-        else { ProxyCore p=activeProxy;if(p!=null)new Thread(p::cancelConnect,"proxy-cancel-connect").start(); }
+        new Thread(this::closeAdapter,"tsubasa-close-adapter").start();
     }
     @Override public void onRevoke(){requestStop();super.onRevoke();}
     @Override public void onDestroy(){requestStop();super.onDestroy();}

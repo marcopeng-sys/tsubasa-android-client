@@ -22,6 +22,6 @@ final class Diagnostics {
         return b.length()==0?"none":b.toString();
     }
     static String report(String phase,String category,long ms,String flags){
-        return "App 0.1.0-dev.11 | Tsubasa 310.34 / sing-box 1.14.11 | Phase "+phase+" | Code "+category+" | elapsed "+ms+"ms | flags "+flags;
+        return ("App "+BuildConfig.VERSION_NAME+" | Tsubasa 310.34 | Phase ")+phase+" | Code "+category+" | elapsed "+ms+"ms | flags "+flags;
     }
 }

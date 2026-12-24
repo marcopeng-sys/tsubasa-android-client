@@ -17,7 +17,6 @@ final class YamlImport {
     static final class Item {
         final String name,slot; final JSONObject form;
         Item(String name,String slot,JSONObject form){this.name=name;this.slot=slot;this.form=form;}
-        boolean insecure(){return form.optBoolean("insecure",false);}
     }
     static final class Result {
         final List<Item> accepted=new ArrayList<>();
@@ -160,18 +159,6 @@ final class YamlImport {
             throw reject("Invalid node name");
         return n;
     }
-    private static String sni(Map<String,Object> m)throws Rejected{
-        String a=scalar(m,"sni",""),b=scalar(m,"servername","");
-        if(!a.isEmpty()&&!b.isEmpty()&&!a.equals(b))throw reject("Conflicting TLS server names");
-        String name=a.isEmpty()?b:a;
-        if(name.isEmpty())throw reject("Explicit TLS server name required");
-        return name;
-    }
-    private static String mbps(String s)throws Rejected{
-        String n=s.trim().replaceFirst("(?i)\\s*mbps$","").trim();
-        if(!n.matches("[0-9]{1,5}"))throw reject("Bandwidth must be integral Mbps");
-        return n;
-    }
     private static Item toItem(Map<String,Object> m,String name)throws Exception{
         String type=scalar(m,"type",null);
         if(type.equals("tsubasa")){
@@ -184,51 +171,6 @@ final class YamlImport {
             if(form.toString().getBytes(StandardCharsets.UTF_8).length>4096)throw reject("Profile exceeds encrypted record limit");
             return new Item(name,Profile.TSUBASA,form);
         }
-        if(!type.equals("hysteria2")&&!type.equals("trojan")&&!type.equals("vless"))throw reject("Unsupported protocol");
-        boolean insecure=bool(m,"skip-cert-verify",false);
-        if(!bool(m,"udp",type.equals("hysteria2")))throw reject("Explicit UDP required for this IPv4 VPN");
-        JSONObject f=new JSONObject().put("endpoint",scalar(m,"server",null)+":"+scalar(m,"port",null))
-            .put("sni",sni(m)).put("udp",true).put("insecure",insecure);
-        String slot;
-        if(type.equals("hysteria2")){
-            allow(m,"name","type","server","port","password","sni","servername","udp","skip-cert-verify","obfs","obfs-password","up","down");
-            String obfs=scalar(m,"obfs",""),obfsPw=scalar(m,"obfs-password","");
-            if(!obfs.isEmpty()&&!obfs.equals("salamander")||obfs.isEmpty()!=obfsPw.isEmpty())throw reject("Unsupported or incomplete HY2 obfuscation");
-            f.put("password",scalar(m,"password",null)).put("obfsPassword",obfsPw);
-            boolean bandwidth=m.containsKey("up")||m.containsKey("down");
-            if(bandwidth)f.put("up",mbps(scalar(m,"up",null))).put("down",mbps(scalar(m,"down",null)));
-            slot=bandwidth?Profile.HY2_BW:Profile.HY2;
-        }else if(type.equals("trojan")){
-            allow(m,"name","type","server","port","password","sni","servername","udp","skip-cert-verify","network");
-            if(!scalar(m,"network","tcp").equals("tcp"))throw reject("Only Trojan TCP TLS is supported");
-            f.put("password",scalar(m,"password",null));slot=Profile.TROJAN;
-        }else{
-            if(!bool(m,"tls",false))throw reject("VLESS TLS must be enabled");
-            f.put("uuid",scalar(m,"uuid",null));
-            String network=scalar(m,"network","tcp"),flow=scalar(m,"flow","");
-            if(network.equals("tcp")&&flow.equals("xtls-rprx-vision")&&m.containsKey("reality-opts")){
-                allow(m,"name","type","server","port","uuid","sni","servername","udp","tls","skip-cert-verify","network","flow","reality-opts","client-fingerprint");
-                if(insecure)throw reject("Unverified TLS not supported for REALITY");
-                if(!scalar(m,"client-fingerprint",null).equals("chrome"))throw reject("REALITY requires explicit chrome fingerprint");
-                Map<String,Object> reality=mapping(m.get("reality-opts"));allow(reality,"public-key","short-id");
-                f.put("publicKey",scalar(reality,"public-key",null)).put("shortId",scalar(reality,"short-id",""));slot=Profile.REALITY;
-            }else if(network.equals("tcp")&&flow.equals("xtls-rprx-vision")){
-                allow(m,"name","type","server","port","uuid","sni","servername","udp","tls","skip-cert-verify","network","flow");
-                slot=Profile.VLESS_TCP_VISION;
-            }else if(network.equals("ws")&&flow.isEmpty()){
-                allow(m,"name","type","server","port","uuid","sni","servername","udp","tls","skip-cert-verify","network","flow","ws-opts","packet-encoding");
-                if(insecure)throw reject("Unverified TLS not supported for WebSocket");
-                Map<String,Object> ws=mapping(m.get("ws-opts"));allow(ws,"path","headers");
-                Map<String,Object> headers=mapping(ws.get("headers"));allow(headers,"Host","host");
-                if(headers.containsKey("Host")&&headers.containsKey("host"))throw reject("Duplicate WebSocket Host");
-                String host=scalar(headers,headers.containsKey("Host")?"Host":"host",null);
-                f.put("wsPath",scalar(ws,"path",null)).put("wsHost",host).put("packetEncoding",scalar(m,"packet-encoding",""));slot=Profile.WS;
-            }else throw reject("Unsupported VLESS flow or transport");
-        }
-        // The actual connection uses this same validated profile path; this only validates.
-        // Unsafe HY2/Trojan/Vision entries remain flagged, and UI must ask at every Connect.
-        Profile.make(slot,f,insecure);
-        if(f.toString().getBytes(StandardCharsets.UTF_8).length>4096)throw reject("Profile exceeds encrypted record limit");
-        return new Item(name,slot,f);
+        throw reject("Unsupported protocol: this build accepts only Tsubasa");
     }
 }

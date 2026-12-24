@@ -9,11 +9,3 @@ proxies:
     inner: 10.77.0.2/30
     dns: 10.77.0.1
     udp-streams: false
-  - name: Example Trojan
-    type: trojan
-    server: proxy.example.invalid
-    port: 443
-    sni: proxy.example.invalid
-    password: "REPLACE-WITH-OWN-PASSWORD"
-    udp: true
-    skip-cert-verify: false
