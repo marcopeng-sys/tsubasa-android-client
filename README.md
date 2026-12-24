@@ -1,22 +1,55 @@
 # Tsubasa Android Client
 
-Unofficial, noncommercial, source-available Android client experiment for your own authorized servers. Early alpha source preview; not an upstream project, not a commercial product or service, and not an audited security product.
+**A personal VPN client for unreliable links, powered by Tsubasa.**
 
-## Features and limitations
+When a network drops packets, a fast connection on paper can still feel slow. Tsubasa is designed for these conditions: its error correction and multiple transport paths can recover missing packets without waiting for every retransmission. This project brings that experience to Android for people who run their own authorized VPN servers.
 
-- Android 10+; ARM64 phones. Tsubasa uses pinned Yamabiko v310.34 and an Android VPN adapter, four transport paths, TCP streams and optional experimental UDP streams.
-- Seven local profile types: Tsubasa, Hysteria 2, bandwidth-configured Hysteria 2, VLESS REALITY, VLESS WebSocket TLS, Trojan TLS, VLESS TCP TLS Vision. The optional standard profile engine is a separately executed sing-box binary through a local authenticated SOCKS bridge; see licensing and distribution gates below.
-- Bounded node-list YAML file and HTTPS URL import with a review step. It does not interpret whole Clash configs, proxy groups, external rule providers, or arbitrary executable core configs. No subscriptions or server access included.
-- Global mode is recommended. The experimental CN/LAN split is based on an APNIC allocation snapshot, not domain policy or authoritative geolocation; some applications can fail. WeChat bypass is independent and opt-in. No kill switch or always-on support. The phone can restore ordinary network access on disconnect; it is not a no-leak claim.
-- Tunnel status is not a guarantee of Internet reachability. Tsubasa path RTT is a transport diagnostic, not an end-to-end response time. Private profile material is stored locally using Android Keystore only when requested; do not commit your credentials. Server TLS verification is on by default. No app telemetry service.
-- Version 0.1.0-alpha.1 source preparation: no binary release, signing scheme, production service, or field reliability claim. The private application and its signing identity are not included and cannot be upgraded by this package.
+**Status:** Early alpha · Android 10+ · ARM64 · Noncommercial · Unofficial
 
-## Build (local or manual CI)
+> **APK availability:** The first public installable build is in preparation. This repository currently contains an audited source snapshot, not a released APK. Please watch [Releases](https://github.com/marcopeng-sys/tsubasa-android-client/releases) for the first build.
 
-Requires Linux x86_64, JDK17, Gradle 8.13, SDK platform 35/build-tools 35.0.0, Android NDK 28.2.13676358, Go 1.27.3 and Go 1.26.0. Use only authentic upstream downloads, verify exact commit/digests and keep module verification enabled. See [BUILD.md](BUILD.md). The checked-in workflow has **no binary upload or release step**, and should be run only after the relevant license checks.
+## What makes this different?
 
-## License
+- **Built for packet loss:** Tsubasa's forward error correction and multipath transport aim to keep connections moving when a link is unreliable. This costs some extra bandwidth and CPU, especially on lossy paths.
+- **An actual Android VPN:** Android VPN adapter with a simple connection screen, global routing, independent opt-in WeChat bypass, and experimental CN/LAN IP split.
+- **Bring your own server:** YAML node-list import (file or HTTPS URL), profile selection, optional encrypted on-device storage, and TLS verification by default. No bundled accounts, subscriptions, servers or keys.
+- **One place for your backup profiles:** The current source includes Tsubasa, Hysteria 2 (including bandwidth settings), VLESS REALITY, VLESS WebSocket TLS, Trojan TLS and VLESS TCP TLS Vision integration through a separate sing-box executable. Public binary distribution of a combined build is still under license review.
 
-This client is a noncommercial/source-available project pending final release review. It preserves the upstream Yamabiko and Tsubasa PolyForm Noncommercial 1.0.0 notices; do not describe the project as OSI-open-source. sing-box remains a distinct GPL-3.0-or-later executable and is not relicensed by this repository. Before distributing a combined APK, resolve the license compatibility question and provide complete corresponding source and build instructions for the actual GPL component, all applicable third-party notices, and its full GPL text. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## Start here
 
-Use only your own authorized servers and networks. No endorsement by AFK-in-RL, SagerNet, heiher or any third-party service is implied.
+1. Learn about the transport in the upstream [Tsubasa](https://github.com/AFK-in-RL/tsubasa) and [Yamabiko](https://github.com/AFK-in-RL/yamabiko) repositories. Use only servers and networks you own or are authorized to use.
+2. Explore the [sample YAML](examples/sample.yaml) with placeholders; it is not a working free VPN subscription.
+3. Developers can follow [BUILD.md](BUILD.md) for pinned source inputs and local build steps. The independent native-from-source CI template has not yet been executed; there is **no release or binary upload step** in the workflow.
+
+## Current progress
+
+| Feature | Status |
+| --- | --- |
+| Tsubasa Android client adapter, TCP streams and four transport paths | Alpha source |
+| Local YAML profiles and optional encrypted profile storage | Alpha source |
+| Global mode and independent WeChat bypass | Alpha source |
+| CN/LAN IP split | Experimental |
+| App-aware and domain-aware internal routing | Planned / under development |
+| Selected-line latency and transport-quality statistics | Under development |
+| Public signed APK and reproducible release verification | In preparation |
+
+The initial source version is `0.1.0-alpha.1`. The independent ARM64 app was compiled using verified existing native inputs; that does not establish a public release or a fully independent native rebuild. Global mode is currently recommended. The CN/LAN split uses a public APNIC allocation snapshot, not authoritative geolocation or domain rules. Some apps may not work in split mode. There is no kill switch or always-on guarantee. Optional UDP streams are experimental. Tsubasa transport RTT is not end-to-end application latency. No app telemetry service is included.
+
+## Help build it
+
+If you are experimenting with Tsubasa on a high-loss or unstable connection, your observations are especially useful.
+
+- **Star or watch** the repository if this is a project you want to follow.
+- **Fork** it if you want to explore the Android integration or propose improvements.
+- **Open an [issue](https://github.com/marcopeng-sys/tsubasa-android-client/issues)** with Android version, app version, transport, Wi-Fi/mobile network, behavior and sanitized logs. Never include PSKs, subscription URLs, private addresses or credentials.
+- **Contribute:** reproducible device tests, latency/packet-loss reporting, efficient background operation, routing policy and accessible UI improvements are welcome. Please keep changes small and include a test case.
+
+## License and acknowledgements
+
+This is an independent, **noncommercial, source-available** hobby project, not an official upstream client and not an audited security product. It is not OSI-open-source. Tsubasa and Yamabiko use the PolyForm Noncommercial 1.0.0 license; their original LICENSE and Required Notices are retained. sing-box remains a separate GPL-3.0-or-later executable; it is not relicensed here. The full distribution and corresponding-source requirements must be completed before releasing any combined APK. See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [BUILD.md](BUILD.md).
+
+Thanks to [AFK-in-RL](https://github.com/AFK-in-RL) for Tsubasa and Yamabiko, and the maintainers of the other components. No affiliation or endorsement is implied.
+
+---
+
+**中文简介：** 一个面向高丢包、非稳定网络的非官方安卓 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。首个公开 APK 正在准备中，欢迎提供脱敏的实际测试反馈、提交问题或 Fork。仅限合法授权的网络与非商业用途。
