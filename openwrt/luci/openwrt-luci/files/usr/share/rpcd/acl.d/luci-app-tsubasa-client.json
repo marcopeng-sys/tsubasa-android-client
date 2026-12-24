@@ -1,0 +1,24 @@
+{
+  "luci-app-tsubasa-client": {
+    "description": "Manage the local Tsubasa client only",
+    "read": {
+      "ubus": {
+        "tsubasa.client": [
+          "status",
+          "settings"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "tsubasa.client": [
+          "save_settings",
+          "set_psk",
+          "start",
+          "apply",
+          "stop"
+        ]
+      }
+    }
+  }
+}

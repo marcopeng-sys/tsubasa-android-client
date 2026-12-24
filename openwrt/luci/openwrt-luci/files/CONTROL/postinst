@@ -1,0 +1,6 @@
+#!/bin/sh
+[ "${IPKG_NO_SCRIPT:-0}" = 1 ] && exit 0
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+# Register the new authenticated RPC object; existing LuCI login may need refresh.
+rm -f /tmp/luci-indexcache
+/etc/init.d/rpcd restart >/dev/null 2>&1

@@ -1,0 +1,15 @@
+{
+  "admin/services/tsubasa-client": {
+    "title": "Tsubasa Client",
+    "order": 85,
+    "action": {
+      "type": "view",
+      "path": "tsubasa-client/dashboard"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-tsubasa-client"
+      ]
+    }
+  }
+}

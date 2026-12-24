@@ -1,0 +1,6 @@
+#!/bin/sh
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+# Only unregister the companion plugin. Never stop/remove the base client or its PSK.
+rm -f /tmp/luci-indexcache
+/etc/init.d/rpcd restart >/dev/null 2>&1 || true
+exit 0
