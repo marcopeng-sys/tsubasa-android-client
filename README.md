@@ -2,11 +2,19 @@
 
 **A personal VPN client for unreliable links, powered by Tsubasa.**
 
-When a network drops packets, a fast connection on paper can still feel slow. Tsubasa is designed for these conditions: its error correction and multiple transport paths can recover missing packets without waiting for every retransmission. This project brings that experience to Android for people who run their own authorized VPN servers.
+When a network drops packets, a fast connection on paper can still feel slow. Tsubasa is designed for these conditions: its error correction and multiple transport paths can recover missing packets without waiting for every retransmission. This project brings that experience to Android and Windows for people who run their own authorized VPN servers.
 
-**Status:** Early alpha · Android 10+ · ARM64 · Noncommercial · Unofficial
+**Status:** Early alpha · Android 10+ ARM64 · Windows x64 preview · Noncommercial · Unofficial
 
-> **Download:** [0.1.0-alpha.4 prerelease](https://github.com/marcopeng-sys/tsubasa-android-client/releases/tag/v0.1.0-alpha.4) · [ARM64 APK](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.4/Tsubasa-Android-Client-0.1.0-alpha.4-arm64.apk) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.4/TSUBASA-ANDROID-CLIENT-0.1.0-alpha.4-SOURCE.zip). Bring your own authorized server. Alpha, not production-ready.
+> **Android download:** [0.1.0-alpha.4 prerelease](https://github.com/marcopeng-sys/tsubasa-android-client/releases/tag/v0.1.0-alpha.4) · [ARM64 APK](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.4/Tsubasa-Android-Client-0.1.0-alpha.4-arm64.apk) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.4/TSUBASA-ANDROID-CLIENT-0.1.0-alpha.4-SOURCE.zip). Bring your own authorized server. Alpha, not production-ready.
+
+## Windows preview
+
+> **Windows x64 download:** [0.1.0-alpha.1 prerelease](https://github.com/marcopeng-sys/tsubasa-android-client/releases/tag/windows-v0.1.0-alpha.1) · [Portable ZIP](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/windows-v0.1.0-alpha.1/Tsubasa-Windows-Client-0.1.0-alpha.1-x64.zip) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/windows-v0.1.0-alpha.1/Tsubasa-Windows-Client-0.1.0-alpha.1-source.zip).
+
+An independent native Windows WinForms interface uses the unmodified Yamabiko 310.34 CLI core and signed Wintun library. It provides local YAML import, encrypted profiles, a compact single-window dashboard, live core/path statistics and system-tray minimize/restore/stop. See [Windows README and shared YAML guide](windows/README.md), [source and build](windows/) and [release notes](windows/RELEASE-NOTES.md).
+
+Windows 10 (1809+) / 11 x64 with .NET Framework 4.7+ and system curl with UnixSockets. Windows is **Tsubasa-only**, Global IPv4 with on-link routes retained and core IPv6 blocking. It does not include Android's per-app/CN/LAN split, other VPN protocols, remote subscription import, a kill switch, auto-connect or startup. The wrapper is unsigned; Wintun retains its original publisher signature. Controlled Windows runner testing does not establish general production network, UAC/driver or hardware compatibility. Bring your own authorized server and use distinct device-assigned inner IPv4 addresses on concurrent clients.
 
 ## What makes this different?
 
@@ -52,4 +60,4 @@ Thanks to [AFK-in-RL](https://github.com/AFK-in-RL) for Tsubasa and Yamabiko, an
 
 ---
 
-**中文简介：** 一个面向高丢包、非稳定网络的非官方安卓 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。当前已发布 Alpha.4 预览版，默认 Global，支持自选应用直连，Android 13+ 可选 LAN/CN 分流，欢迎提供脱敏的实际测试反馈、提交问题或 Fork。仅限合法授权的网络与非商业用途。
+**中文简介：** 一个面向高丢包、非稳定网络的非官方安卓 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。安卓已发布 Alpha.4 预览版，默认 Global，支持自选应用直连，Android 13+ 可选 LAN/CN 分流，欢迎提供脱敏的实际测试反馈、提交问题或 Fork。新增 Windows x64 Alpha.1 独立预览版，支持原生单窗口、托盘、配置导入和核心实时统计；目前仅 Tsubasa / Global，不支持安卓的分流能力。仅限合法授权的网络与非商业用途。

@@ -1,0 +1,11 @@
+# Documentation fixture only. These reserved example endpoints will not connect.
+# Replace every field with your own authorized server configuration locally.
+proxies:
+  - name: Example Tsubasa
+    type: tsubasa
+    server: vpn.example.invalid
+    port: 24443
+    password: "REPLACE-WITH-OWN-PSK"
+    inner: 10.77.0.2/30
+    dns: 10.77.0.1
+    udp-streams: false
