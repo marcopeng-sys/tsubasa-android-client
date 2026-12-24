@@ -6,7 +6,7 @@ When a network drops packets, a fast connection on paper can still feel slow. Ts
 
 **Status:** Early alpha · Android 10+ · ARM64 · Noncommercial · Unofficial
 
-> **APK availability:** The first public installable build is in preparation. This repository currently contains an audited source snapshot, not a released APK. Please watch [Releases](https://github.com/marcopeng-sys/tsubasa-android-client/releases) for the first build.
+> **Download:** [0.1.0-alpha.2 prerelease](https://github.com/marcopeng-sys/tsubasa-android-client/releases/tag/v0.1.0-alpha.2) · [ARM64 APK](https://github.com/marcopeng-sys/tsubasa-android-client/releases/download/v0.1.0-alpha.2/Tsubasa-Android-Client-0.1.0-alpha.2-arm64.apk). Bring your own authorized server. This is not production-ready.
 
 ## What makes this different?
 
@@ -31,9 +31,9 @@ When a network drops packets, a fast connection on paper can still feel slow. Ts
 | CN/LAN IP split | Experimental |
 | App-aware and domain-aware internal routing | Planned / under development |
 | Selected-line latency and transport-quality statistics | Under development |
-| Public signed APK and reproducible release verification | In preparation |
+| Public signed ARM64 APK | Alpha.2 released; emulator and lightweight real VPS checks passed; independent physical ARM64 validation pending |
 
-This standalone source candidate is `0.1.0-alpha.2` (Tsubasa only). The ARM64 app uses pinned verified upstream native inputs; the independent native source rebuild remains a separate verification item. Global mode is currently recommended. The CN/LAN split uses a public APNIC allocation snapshot, not authoritative geolocation or domain rules. Some apps may not work in split mode. There is no kill switch or always-on guarantee. Optional UDP streams are experimental. Tsubasa transport RTT is not end-to-end application latency. No app telemetry service is included.
+This standalone public prerelease is `0.1.0-alpha.2` (Tsubasa only). The ARM64 app uses pinned verified upstream native inputs; the independent native source rebuild remains a separate verification item. Global mode is currently recommended. The CN/LAN split uses a public APNIC allocation snapshot, not authoritative geolocation or domain rules. Some apps may not work in split mode. There is no kill switch or always-on guarantee. Optional UDP streams are experimental. Tsubasa transport RTT is not end-to-end application latency. No app telemetry service is included.
 
 ## Help build it
 
@@ -52,4 +52,4 @@ Thanks to [AFK-in-RL](https://github.com/AFK-in-RL) for Tsubasa and Yamabiko, an
 
 ---
 
-**中文简介：** 一个面向高丢包、非稳定网络的非官方安卓 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。首个公开 APK 正在准备中，欢迎提供脱敏的实际测试反馈、提交问题或 Fork。仅限合法授权的网络与非商业用途。
+**中文简介：** 一个面向高丢包、非稳定网络的非官方安卓 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。[首个公开 APK 已发布](https://github.com/marcopeng-sys/tsubasa-android-client/releases/tag/v0.1.0-alpha.2)，欢迎提供脱敏的实际测试反馈、提交问题或 Fork。仅限合法授权的网络与非商业用途。
