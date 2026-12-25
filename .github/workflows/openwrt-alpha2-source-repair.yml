@@ -1,0 +1,70 @@
+name: OpenWrt alpha.2 source archive integrity correction
+on:
+  push:
+    branches: ['dot/openwrt-alpha2-source-repair-20261226']
+permissions:
+  contents: write
+jobs:
+  correct-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 40372072cb15942a42cef274ab9834488f1dbff8
+          persist-credentials: false
+      - name: Recreate exact released source from repository root and validate every blob
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 40372072cb15942a42cef274ab9834488f1dbff8
+          mkdir -p "$RUNNER_TEMP/release-fixed"
+          git archive --format=zip --prefix=tsubasa-openwrt-alpha.2/ HEAD:openwrt > "$RUNNER_TEMP/release-fixed/tsubasa-openwrt-alpha.2-source.zip"
+          python3 - <<'PY'
+          import os, pathlib, subprocess, zipfile, hashlib
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'release-fixed'
+          path=root/'tsubasa-openwrt-alpha.2-source.zip'
+          files=subprocess.check_output(['git','ls-tree','-r','--name-only','HEAD:openwrt'],text=True).splitlines()
+          assert len(files)>20 and 'openwrt-ipk/build_ipk.py' in files and 'luci/openwrt-luci/smoke_luci_vm.py' in files
+          with zipfile.ZipFile(path) as z:
+              assert z.testzip() is None
+              members=[x.filename.removeprefix('tsubasa-openwrt-alpha.2/') for x in z.infolist() if not x.is_dir()]
+              assert sorted(members)==sorted(files), (len(members),len(files))
+              for f in files:
+                  raw=subprocess.check_output(['git','show','HEAD:openwrt/'+f])
+                  assert z.read('tsubasa-openwrt-alpha.2/'+f)==raw, f
+          assert path.stat().st_size>10000
+          print('SOURCE_ARCHIVE_EXACT_FILESET_AND_BYTES_PASS',len(files),path.stat().st_size,hashlib.sha256(path.read_bytes()).hexdigest())
+          PY
+      - name: Correct only the new release source bundle and checksum manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = marcopeng-sys/tsubasa-client
+          test "$GITHUB_REF" = refs/heads/dot/openwrt-alpha2-source-repair-20261226
+          tag=openwrt-v0.1.0-alpha.2
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = 40372072cb15942a42cef274ab9834488f1dbff8
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets > "$RUNNER_TEMP/oldassets.json"
+          python3 - <<'PY'
+          import os,json,pathlib
+          a=json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'oldassets.json').read_text())
+          assert a['isDraft'] is False and a['isPrerelease'] is True
+          assets={x['name']:x for x in a['assets']}
+          expected={'tsubasa-openwrt-alpha.2-source.zip':'dd6ff3883baaef8cf558c64cee9e786dc26c3529c9cb55a3338255900b29d9ce','SHA256SUMS':'206c8e2714e9ce0723405bf82e236a366ea34812f890db5a8425c0a8e215aa43','tsubasa-openwrt-client_310.34-4_aarch64_cortex-a53.ipk':'c0ec3e8dbac0b347e9bd05cddb72034a37ca59025b7078e1afca9757b48db633','tsubasa-openwrt-client_310.34-4_x86_64.ipk':'db133caa98fa46998c50f50ccc4954e7d3ad841f4ab0e768d28ac2fe380b5a31','luci-app-tsubasa-client_0.1.1-1_all.ipk':'5ad54ea066677cac7a76315642ee1c598e583cb1fdae4fef17740ae0a391eb71','luci-dashboard-synthetic-running.png':'aad54802402a29b39bd2975015b3365fcceee886bd195df3840a6bd9834f3faa'}
+          assert set(assets)==set(expected)
+          assert all(assets[k]['digest']=='sha256:'+v for k,v in expected.items())
+          assert assets['tsubasa-openwrt-alpha.2-source.zip']['size']==164
+          PY
+          cd "$RUNNER_TEMP/release-fixed"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.ipk' --pattern 'luci-dashboard-synthetic-running.png'
+          printf '%s\n' 'c0ec3e8dbac0b347e9bd05cddb72034a37ca59025b7078e1afca9757b48db633  tsubasa-openwrt-client_310.34-4_aarch64_cortex-a53.ipk' 'db133caa98fa46998c50f50ccc4954e7d3ad841f4ab0e768d28ac2fe380b5a31  tsubasa-openwrt-client_310.34-4_x86_64.ipk' '5ad54ea066677cac7a76315642ee1c598e583cb1fdae4fef17740ae0a391eb71  luci-app-tsubasa-client_0.1.1-1_all.ipk' 'aad54802402a29b39bd2975015b3365fcceee886bd195df3840a6bd9834f3faa  luci-dashboard-synthetic-running.png' | sha256sum -c -
+          sha256sum *.ipk tsubasa-openwrt-alpha.2-source.zip luci-dashboard-synthetic-running.png > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber tsubasa-openwrt-alpha.2-source.zip SHA256SUMS
+          mkdir "$RUNNER_TEMP/recheck"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/recheck"
+          for f in *.ipk tsubasa-openwrt-alpha.2-source.zip luci-dashboard-synthetic-running.png SHA256SUMS; do cmp "$f" "$RUNNER_TEMP/recheck/$f"; done
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets,url
+          echo SOURCE_ARCHIVE_CORRECTED_AND_ALL_SIX_ASSETS_VERIFIED

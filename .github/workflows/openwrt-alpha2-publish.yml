@@ -92,7 +92,9 @@ jobs:
           set -euo pipefail
           grep -q LUCI_VM_PASS luci-evidence/openwrt-vm.txt
           test -s luci-evidence/luci-dashboard-synthetic-running.png
-          git archive --format=zip --prefix=tsubasa-openwrt-alpha.2/ HEAD:openwrt > dist/tsubasa-openwrt-alpha.2-source.zip
+          git -C .. archive --format=zip --prefix=tsubasa-openwrt-alpha.2/ HEAD:openwrt > dist/tsubasa-openwrt-alpha.2-source.zip
+          test "$(wc -c < dist/tsubasa-openwrt-alpha.2-source.zip)" -gt 10000
+          unzip -tq dist/tsubasa-openwrt-alpha.2-source.zip
           (cd dist; sha256sum *.ipk *.zip > SHA256SUMS; cat SHA256SUMS)
           echo SYNTHETIC_SCREENSHOT_SHA256
           sha256sum luci-evidence/luci-dashboard-synthetic-running.png
