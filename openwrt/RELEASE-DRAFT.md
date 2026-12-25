@@ -1,3 +1,1 @@
-# Alpha.2 draft — not yet published
-Standalone base version 310.34-4 (official Yamabiko 310.34, byte-identical upstream ARM64/x86 binary) and optional LuCI 0.1.1-1. Adds native path telemetry, local restricted YAML import, browser preview, and authenticated settings/service controls. No private configuration, credentials or network takeover. Optional manual Nikki/Mihomo local SOCKS chaining is documented separately and does not enable a service.
-Local deterministic build and static/JS checks passed; real isolated VM/browser regression remains pending. Do not publish until required gates (including release owner's approval) are met.
+See [alpha.2 release notes](RELEASE-NOTES-ALPHA2.md). The isolated review candidate passed all actual VM and browser tests; release requires a successful exact rebuild and owner approval.

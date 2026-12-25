@@ -18,19 +18,17 @@ Windows 10 (1809+) / 11 x64 with .NET Framework 4.7+ and system curl with UnixSo
 
 ## OpenWrt preview
 
-> **OpenWrt / ImmortalWrt download:** [0.1.0-alpha.1 prerelease](https://github.com/marcopeng-sys/tsubasa-client/releases/tag/openwrt-v0.1.0-alpha.1) · [ARM64 IPK](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-v0.1.0-alpha.1/tsubasa-openwrt-client_310.34-3_aarch64_cortex-a53.ipk) · [x86_64 test IPK](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-v0.1.0-alpha.1/tsubasa-openwrt-client_310.34-3_x86_64.ipk) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-v0.1.0-alpha.1/tsubasa-openwrt-client-alpha.1-source.zip) · [SHA256SUMS](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-v0.1.0-alpha.1/SHA256SUMS).
+> **OpenWrt / ImmortalWrt download:** [0.1.0-alpha.2 prerelease](https://github.com/marcopeng-sys/tsubasa-client/releases/tag/openwrt-v0.1.0-alpha.2) · [ARM64 IPK](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-v0.1.0-alpha.2/tsubasa-openwrt-client_310.34-4_aarch64_cortex-a53.ipk) · [x86_64 test IPK](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-v0.1.0-alpha.2/tsubasa-openwrt-client_310.34-4_x86_64.ipk) · [Optional LuCI GUI IPK](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-v0.1.0-alpha.2/luci-app-tsubasa-client_0.1.1-1_all.ipk) · [Source ZIP](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-v0.1.0-alpha.2/tsubasa-openwrt-alpha.2-source.zip) · [SHA256SUMS](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-v0.1.0-alpha.2/SHA256SUMS).
 
-An independent Tsubasa-only OpenWrt 24.10 opkg package wraps the pinned official Yamabiko 310.34 core. It provides loopback SOCKS5, UCI settings and procd service control. Disabled by default, blank endpoint/inner address/DNS, no credentials or automatic connection. It does **not** take over TUN, NAT, firewall, DNS or system routing. No direct YAML importer; manually configure your own authorized server using [installation, profile mapping and build guide](openwrt/openwrt-ipk/README.md).
+An independent Tsubasa-only OpenWrt 24.10 opkg package wraps the pinned official Yamabiko 310.34 core. It supplies a loopback SOCKS5 service, UCI settings and procd controls. Disabled by default, no bundled credentials or automatic connection, and no changes to TUN, NAT, firewall, DNS or system routing. Use your own authorized server and see the [installation, YAML mapping, optional manual Nikki/Mihomo reference and build guide](openwrt/openwrt-ipk/README.md).
 
-ARM64 `aarch64_cortex-a53` is the target package; the x86_64 IPK is for testing only. Actual isolated OpenWrt 24.10.1 x86 VM tested install/start/SOCKS TCP transfer/stop/uninstall; ARM static ELF and package structure verified. Physical ARM64 router and optional Nikki/Mihomo chaining are **not yet verified**. Optional UDP streams are experimental. The standalone source ZIP includes the scoped CI recipe; its nested copy in this multi-platform repo does not trigger a workflow. Noncommercial, source-available only.
+ARM64 `aarch64_cortex-a53` is the target package; the x86_64 IPK is for testing. Actual OpenWrt 24.10.1 x86 VM and authenticated browser regression passed install, TCP transfer, lifecycle and unchanged system network configuration. ARM64 package and upstream core hash verified; physical ARM64 compatibility and automatic Nikki integration are not established. Optional UDP streams remain experimental.
 
 ### Optional native LuCI companion
 
-> **LuCI download:** [0.1.0-alpha.1 prerelease](https://github.com/marcopeng-sys/tsubasa-client/releases/tag/openwrt-luci-v0.1.0-alpha.1) · [Architecture-independent GUI IPK](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-luci-v0.1.0-alpha.1/luci-app-tsubasa-client_0.1.0-1_all.ipk) · [Corresponding source ZIP](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-luci-v0.1.0-alpha.1/tsubasa-luci-alpha.1-source.zip) · [SHA256SUMS](https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-luci-v0.1.0-alpha.1/SHA256SUMS).
+Install the matching base `tsubasa-openwrt-client_310.34-4` first, then the optional `luci-app-tsubasa-client_0.1.1-1_all.ipk` (requires official curl with UnixSockets and yq). Open **Services → Tsubasa Client** and refresh or sign in again after installation. The dashboard includes four-path native RTT, directional raw loss, traffic counters, local YAML file/paste preview and explicit load/save, write-only PSK and Start/Apply/Stop. It never automatically connects or takes over another client's routing.
 
-Install the matching base `tsubasa-openwrt-client_310.34-3` IPK for your device **first**, then install the optional `luci-app-tsubasa-client` IPK. Open **Services → Tsubasa Client** in LuCI. Refresh or sign in again after installation. The native dashboard provides scoped configuration, write-only PSK entry and explicit Save, Start, Apply and Stop. It reports local service readiness, not tunnel latency or remote connectivity. There is no direct YAML import and no firewall, NAT, DNS, TUN, routing or Nikki takeover. Use your own authorized server and trusted HTTPS management access. See [LuCI companion guide](openwrt/luci/openwrt-luci/README.md).
-
-Actual authenticated Chrome/OpenWrt 24.10.1 x86 VM tests passed installation, anonymous/read-only ACL denial, masked root-only PSK handling, configuration without auto-start, Start and independent SOCKS TCP transfer, Apply/Stop, unchanged network/firewall/DHCP/routes and companion uninstall preserving the base package. The architecture-independent GUI is intended to accompany the ARM64 base package, but physical ARM64 router and Nikki chaining remain **unverified**. Noncommercial alpha; not a security audit.
+The isolated real-browser acceptance verified anonymous/read-only ACL denial, PSK protection, no automatic start on import/save, nonroot TCP transfer, owner-only Unix socket, live four-path metrics, service stop/cleanup and companion removal preserving the base and credential. Local readiness is not proof of internet connectivity; path loss is not residual application loss. Noncommercial alpha; not a third-party security audit. See the [LuCI companion guide](openwrt/luci/openwrt-luci/README.md).
 
 ## iOS developer preview
 
@@ -48,7 +46,7 @@ Save the HTML file locally (use **Download raw file** or **Save link as** if the
 
 - **Android and Windows:** import the generated local YAML. The Windows alpha.1 standalone client uses the same tested profile schema.
 - **iOS:** the developer preview includes the same local YAML importer; actual provisioning and device import remain untested.
-- **OpenWrt:** configure authorized values manually using the optional LuCI dashboard, or UCI and the root-only PSK file. Neither package imports this YAML directly.
+- **OpenWrt:** alpha.2 LuCI imports compatible local YAML with preview and explicit review/save; the standalone base also supports manual UCI and root-only PSK configuration.
 - Optional copyable [English AI prompt](tools/offline-profile-builder/QUICKSTART.md#copyable-english-prompt) and [中文提示词](tools/offline-profile-builder/QUICKSTART.md#可复制中文提示词). Use placeholders in cloud AI and replace private values locally.
 
 ## Screenshots
@@ -71,8 +69,8 @@ Actual client screenshots from controlled synthetic tests, cropped to remove the
 </p>
 
 <p align="center">
-  <img src="docs/images/openwrt-luci-alpha1-controlled.png" width="760" alt="Actual OpenWrt LuCI Tsubasa configuration dashboard, stopped and blank before synthetic test settings">
-  <br><sub><strong>OpenWrt LuCI alpha.1.</strong> Actual authenticated browser UI in an isolated OpenWrt 24.10.1 x86 VM, default stopped and unconfigured. A separate live SOCKS transfer and service lifecycle test passed. No physical ARM64 or Nikki test.</sub>
+  <img src="https://github.com/marcopeng-sys/tsubasa-client/releases/download/openwrt-v0.1.0-alpha.2/luci-dashboard-synthetic-running.png" width="760" alt="Actual OpenWrt LuCI Tsubasa alpha.2 dashboard with four native paths and local YAML import">
+  <br><sub><strong>OpenWrt LuCI alpha.2.</strong> Actual authenticated OpenWrt 24.10.1 x86 VM browser using a synthetic isolated test connection. No production server, credentials or internet speed claims.</sub>
 </p>
 
 ## What makes this different?
@@ -119,4 +117,4 @@ Thanks to [AFK-in-RL](https://github.com/AFK-in-RL) for Tsubasa and Yamabiko, an
 
 ---
 
-**中文简介：** 一个面向高丢包、非稳定网络的非官方多平台 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。安卓已发布 Alpha.5 预览版，默认 Global，支持自选应用直连，Android 13+ 可选 LAN/CN 分流，新增四路径上下行原始丢包统计及 FEC 已恢复/已交付计数（并非应用最终丢包率），欢迎提供脱敏的实际测试反馈、提交问题或 Fork。新增 Windows x64 Alpha.1 独立预览版，支持原生单窗口、托盘、配置导入和核心实时统计；目前仅 Tsubasa / Global，不支持安卓的分流能力。新增 OpenWrt Alpha.1 独立 IPK（ARM64 目标、x86 虚拟机测试），提供本地 SOCKS5，不接管防火墙或 DNS，不内置账号；实际 ARM64 及 Nikki 联动尚待测试。新增可选 LuCI Alpha.1 网页管理伴侣 IPK，支持配置、只写 PSK、启动及停止；已通过 x86 虚拟机真实网页和 SOCKS 传输验证。新增 iOS 16+ ARM64 未签名开发者预览，已完成双 target 编译及模拟器界面展示，真机签名与 VPN 尚未验证，不承诺 App Store。仅限合法授权的网络与非商业用途。
+**中文简介：** 一个面向高丢包、非稳定网络的非官方多平台 Tsubasa 客户端实验项目。支持自主 VPS、配置导入及多个线路配置。安卓已发布 Alpha.5 预览版，默认 Global，支持自选应用直连，Android 13+ 可选 LAN/CN 分流，新增四路径上下行原始丢包统计及 FEC 已恢复/已交付计数（并非应用最终丢包率），欢迎提供脱敏的实际测试反馈、提交问题或 Fork。新增 Windows x64 Alpha.1 独立预览版，支持原生单窗口、托盘、配置导入和核心实时统计；目前仅 Tsubasa / Global，不支持安卓的分流能力。更新 OpenWrt Alpha.2 独立 IPK（ARM64 目标、x86 虚拟机测试）及可选 LuCI Alpha.2 网页管理，提供本地 SOCKS5、四路径实时指标、离线 YAML 预览导入、只写 PSK、显式启停；不接管防火墙或 DNS，不内置账号。已通过实际 x86 虚拟机浏览器和 TCP 全回归；独立公开版 ARM64 真机及自动 Nikki 接入未验证。新增 iOS 16+ ARM64 未签名开发者预览，已完成双 target 编译及模拟器界面展示，真机签名与 VPN 尚未验证，不承诺 App Store。仅限合法授权的网络与非商业用途。

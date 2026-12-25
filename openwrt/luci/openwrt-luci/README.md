@@ -1,4 +1,4 @@
-# Tsubasa OpenWrt Client — LuCI companion (alpha.2 review candidate)
+# Tsubasa OpenWrt Client — LuCI companion (alpha.2)
 A separate architecture-independent `luci-app-tsubasa-client` IPK for OpenWrt/ImmortalWrt 24.10 with LuCI installed and the independent `tsubasa-openwrt-client_310.34-4 or compatible newer` base IPK. Install required official OpenWrt packages curl (supports UnixSockets) and yq; dependencies are declared in the GUI IPK. Check overlay space first: official yq ARM64 IPK is about 3.7 MiB compressed and requires additional installed space. Existing standalone CLI/UCI behavior is preserved. The new LuCI Services menu uses the router's native authenticated admin interface. Installing or removing this companion can restart rpcd to register its scoped RPC object, so refresh/re-login to LuCI after installation. No base service auto-start, no firewall/NAT/DNS/TUN/Nikki changes.
 
 ## Controls
@@ -11,4 +11,4 @@ A separate architecture-independent `luci-app-tsubasa-client` IPK for OpenWrt/Im
 ## Security boundaries
 Custom ACL `luci-app-tsubasa-client` grants only listed methods on `tsubasa.client`; read methods expose eight explicit UCI values, nonsecret aggregate status and whitelisted numeric path metrics. Write methods can edit only fixed base settings, replace fixed PSK, and manage fixed init script. No generic file access, shell command, UCI or network grants. This is an alpha, not independently security audited. Use the normal router's authentication and HTTPS; if your LuCI is exposed to untrusted networks, secure it independently.
 
-Build with `python3 openwrt-luci/build_ipk.py dist`; no native compiler. Noncommercial source-available under PolyForm Noncommercial 1.0.0. Not an official upstream client. This exact public candidate is not yet VM/browser accepted or released. See the candidate test workflow.
+Build with `python3 openwrt-luci/build_ipk.py dist`; no native compiler. Noncommercial source-available under PolyForm Noncommercial 1.0.0. Not an official upstream client. Actual isolated OpenWrt 24.10.1 x86 VM and authenticated browser acceptance passed; see [review CI](https://github.com/marcopeng-sys/tsubasa-client/actions/runs/51819877258).

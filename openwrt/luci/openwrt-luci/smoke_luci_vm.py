@@ -265,7 +265,9 @@ with sync_playwright() as pw:
  expect(page.locator('#tsubasa-client-dashboard tbody tr')).to_have_count(4)
  mark("native Unix owner-only socket and real four-path RTT, row schema and authenticated LuCI display verified")
 
- page.screenshot(path='luci-evidence/luci-dashboard-synthetic-running.png',full_page=True)
+ page.evaluate('window.scrollTo(0, 0)')
+ page.wait_for_timeout(350)
+ page.screenshot(path='luci-evidence/luci-dashboard-synthetic-running.png',full_page=False)
  assert psk not in page.content()
  page.locator('#tsb-apply').click()
  expect(page.locator('#tsb-message')).to_contain_text('Apply requested')
