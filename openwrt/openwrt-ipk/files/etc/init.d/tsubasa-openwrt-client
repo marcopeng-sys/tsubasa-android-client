@@ -23,6 +23,12 @@ start_service() {
 	umask 077
 	mkdir -p "$RUN" || return 1
 	chown root:tsubasa-openwrt-client "$RUN" && chmod 750 "$RUN" || return 1
+	# The isolated control directory is service-owned; the parent remains root-owned.
+	local ctl="$RUN/control"
+	[ ! -L "$ctl" ] || { logger -t "$NAME" 'Unsafe control directory'; return 1; }
+	mkdir -p "$ctl" || return 1
+	[ -d "$ctl" ] && [ ! -L "$ctl" ] || return 1
+	chown tsubasa-openwrt-client:tsubasa-openwrt-client "$ctl" && chmod 700 "$ctl" || return 1
 	# Write from root before dropping privileges. No credentials in environment/argv/syslog.
 	local tmp="$RUN/config.tmp.$$"
 	if ! "$RENDER" "$server" "$port" "$inner" "$dns" "$socks" "$paths" "$udp" "$PSK" >"$tmp"; then
@@ -30,7 +36,7 @@ start_service() {
 		logger -t "$NAME" 'Invalid settings or missing protected PSK; service not started'
 		return 1
 	fi
-	chown root:tsubasa-openwrt-client "$tmp" && chmod 640 "$tmp" && mv -f "$tmp" "$RUN/config.toml" || { rm -f "$tmp"; return 1; }
+	chown tsubasa-openwrt-client:tsubasa-openwrt-client "$tmp" && chmod 400 "$tmp" && mv -f "$tmp" "$RUN/config.toml" || { rm -f "$tmp"; return 1; }
 	procd_open_instance
 	procd_set_param command "$BIN" -config "$RUN/config.toml"
 	procd_set_param user tsubasa-openwrt-client

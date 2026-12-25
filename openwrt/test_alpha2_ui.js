@@ -1,0 +1,11 @@
+const fs=require('fs'), assert=require('assert'),path=require('path');
+const s=fs.readFileSync(path.join(__dirname,'luci/openwrt-luci/files/www/luci-static/resources/view/tsubasa-client/dashboard.js'),'utf8');
+const a=s.slice(s.indexOf('function parsePeerYaml'),s.indexOf('return view.extend'));
+const p=new Function(a+';return {parsePeerYaml,fmtLoss,fmtRTT,fmtPackets};')();
+const secret='a'.repeat(64);const one=`proxies:\n  - name: "fixture device"\n    type: tsubasa\n    server: "192.0.2.5"\n    port: 15300\n    password: "${secret}"\n    inner: "10.77.0.2/30"\n    dns: "10.77.0.1"\n    udp-streams: false\n`;
+assert.equal(p.parsePeerYaml(one)[0].name,'fixture device');assert.equal(p.parsePeerYaml(one.replace('  - name:','- name:').replace(/^    /gm,'  '))[0].port,'15300');
+const multi=one+`  - name: "other"\n    type: vless\n    server: "example.invalid"\n    ws-opts:\n      path: /example\n  - name: "second fixture"\n    type: tsubasa\n    server: 192.0.2.6\n    port: 15301\n    password: ${secret}\n    inner: 10.77.0.3/30\n    dns: 10.77.0.1\n    paths: 2\n`;
+assert.equal(p.parsePeerYaml(multi).length,2);assert.equal(p.parsePeerYaml(multi)[1].paths,'2');
+for (const x of [one.replace('15300','99999'),one.replace('10.77.0.2/30','10.77.0.2/99'),one.replace(secret,'bad'),one.replace('192.0.2.5','192.0.02.5'),one.replace('type: tsubasa','type: tsubasa\n    type: tsubasa'),one.replace('type: tsubasa','type: !evil tsubasa'),one.replace('type: tsubasa','type: tsubasa\n    script: test'),one.replace('server: "192.0.2.5"','server: *alias'),one+'rules:\n  - MATCH,DIRECT\n'+one,one.replace('type: tsubasa','type: hysteria2'), 'x'.repeat(262145)]) assert.throws(()=>p.parsePeerYaml(x));
+assert.equal(p.fmtLoss(0.2),'20.0%');assert.equal(p.fmtLoss(0),'0.0%');assert.equal(p.fmtLoss(null),'—');assert.equal(p.fmtLoss(3),'—');assert.equal(p.fmtLoss('0.01'),'—');assert.equal(p.fmtRTT(199),'199 ms');assert.equal(p.fmtRTT(0),'—');assert.equal(p.fmtRTT(undefined),'—');assert.equal(p.fmtPackets(null),'—');
+console.log('PASS canonical import / multiple profiles / invalid inputs / unknown metrics / true zero loss');

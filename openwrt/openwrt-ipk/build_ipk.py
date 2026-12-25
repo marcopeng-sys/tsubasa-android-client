@@ -54,7 +54,7 @@ def build(arch,archive,out):
     payload=tgz(files,include_dirs=True)
     size=sum(len(data) for data,_ in files.values())
     control=f"""Package: tsubasa-openwrt-client
-Version: 310.34-3
+Version: 310.34-4
 Architecture: {arch}
 Depends: libc, procd, uci
 Require-User: tsubasa-openwrt-client:tsubasa-openwrt-client
@@ -68,7 +68,7 @@ Description: Independent Tsubasa OpenWrt loopback SOCKS5 client, disabled by def
     controls["control"]=(control.encode(),0o644)
     controls["files-sha256sum"]=(b"".join(f"{digest(data)}  /{name}\n".encode() for name,(data,_) in sorted(files.items())),0o644)
     ipk=tgz({"debian-binary":(b"2.0\n",0o644),"control.tar.gz":(tgz(controls),0o644),"data.tar.gz":(payload,0o644)})
-    out.mkdir(parents=True,exist_ok=True);p=out/f"tsubasa-openwrt-client_310.34-3_{arch}.ipk";p.write_bytes(ipk)
+    out.mkdir(parents=True,exist_ok=True);p=out/f"tsubasa-openwrt-client_310.34-4_{arch}.ipk";p.write_bytes(ipk)
     print(f"{p.name} bytes={len(ipk)} SHA256={digest(ipk)} ELF_SHA256={digest(binary)} Installed-Size={size}")
     # Independently parse actual package nesting and expected key files.
     with tarfile.open(p,"r:gz") as outer:

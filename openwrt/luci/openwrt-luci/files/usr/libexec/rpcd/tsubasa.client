@@ -23,9 +23,6 @@ valid_psk() { [ -f "$PSK" ] && [ ! -L "$PSK" ] && [ "$(ls -ldn "$PSK" | awk 'NR=
 ready_config() { "$RENDER" "$(val server)" "$(val port)" "$(val inner)" "$(val dns)" "$(val socks_port)" "$(val paths)" "$(val udp_streams)" "$PSK" >/dev/null 2>&1; }
 running() {
   local service_json ks k r
-  local _json_no_warning=1
-  # OpenWrt 24.10.1 jshn warns on stdout when a stopped service is absent.
-  # RPC stdout must contain only the method response JSON.
   service_json="$(ubus -t 2 call service list '{"name":"tsubasa-openwrt-client"}' 2>/dev/null)" || return 1
   json_cleanup
   json_load "$service_json" || return 1
@@ -39,26 +36,36 @@ running() {
     json_select .. 2>/dev/null || return 1
   done
   return 1
-}
+} >/dev/null 2>&1  # jshn json_select warns on stdout when service is absent; RPC must emit only JSON.
 case "${1:-}" in
  list)
-   reply '{"status":{},"settings":{},"save_settings":{"enabled":"","server":"","port":"","inner":"","dns":"","socks_port":"","paths":"","udp_streams":""},"set_psk":{"psk":""},"start":{},"apply":{},"stop":{}}'
+   reply '{"status":{},"path_status":{},"settings":{},"save_settings":{"enabled":"","server":"","port":"","inner":"","dns":"","socks_port":"","paths":"","udp_streams":""},"set_psk":{"psk":""},"start":{},"apply":{},"stop":{}}'
    exit 0;;
  call) ;;
  *) exit 1;;
 esac
 case "${2:-}" in
  status)
-   state=stopped; running >/dev/null 2>&1 && state=running
+   state=stopped; running && state=running
    present=false; valid_psk && present=true
    if [ "$state" = running ]; then
       sock="$(val socks_port)"
       num "$sock" 1024 65535 || sock=1089
       if ! netstat -lnt 2>/dev/null | awk -v p="$sock" '$4=="127.0.0.1:" p {found=1} END{exit !found}'; then state=starting; fi
    fi
-   json_cleanup; json_init; json_add_boolean ok 1; json_add_string state "$state"; json_add_boolean credential_configured "$([ "$present" = true ] && echo 1 || echo 0)"
-   json_add_string metrics 'unavailable'
-   json_dump;;
+   # All three values are fixed enumerations; no JSHN state shared with running().
+   printf '{"ok":true,"state":"%s","credential_configured":%s,"metrics":"unavailable"}\n' "$state" "$present";;
+ path_status)
+   # Only the fixed Unix socket and fixed /status read method. Never pass through
+   # commands, routes, credentials, endpoint data or arbitrary JSON from the core.
+   sock=/var/run/tsubasa-openwrt-client/control/status.sock
+   [ -S "$sock" ] && [ ! -L "$sock" ] && running || { reply '{"ok":true,"source":"unavailable","paths":[]}'; exit 0; }
+   raw="$(curl -q -fsS --unix-socket "$sock" --connect-timeout 1 --max-time 3 --max-filesize 65536 http://localhost/status 2>/dev/null)" || { reply '{"ok":true,"source":"unavailable","paths":[]}'; exit 0; }
+   [ "${#raw}" -le 65536 ] || fail
+   # Limit to four rows, exact keys, no raw JSON or secret-bearing fields.
+   filtered="$(printf '%s' "$raw" | yq -p=json -o=json -I=0 '{"ok": true, "source": "native", "paths": (.paths // [] | .[0:4] | map({"id": ((.id | select(tag == "!!int")) // null), "active": (.active | [select(tag == "!!bool")] | .[0]), "active_in": (.active_in | [select(tag == "!!bool")] | .[0]), "dead": (.dead | [select(tag == "!!bool")] | .[0]), "rtt_ms": ((.rtt_ms | select(tag == "!!int")) // null), "sent": ((.sent | select(tag == "!!int")) // null), "received": ((.received | select(tag == "!!int")) // null), "loss": ((.loss | select(tag == "!!int" or tag == "!!float")) // null), "loss_in": ((.loss_in | select(tag == "!!int" or tag == "!!float")) // null)}))}' - 2>/dev/null)" || fail
+   [ -n "$filtered" ] || fail
+   reply "$filtered";;
  settings)
    # Whitelist all eight public fields; never return credential contents.
    json_init
@@ -110,7 +117,7 @@ case "${2:-}" in
  apply)
    lock
    # Only apply to an already-running service. Saving settings does not start it.
-   if running >/dev/null 2>&1; then
+   if running; then
      if [ "$(val enabled)" = 1 ]; then
        valid_psk && ready_config || fail
        "$INIT" restart >/dev/null 2>&1 || fail

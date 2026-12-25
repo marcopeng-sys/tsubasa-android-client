@@ -3,7 +3,7 @@
 import argparse,pathlib,tarfile,gzip,io,hashlib,json
 BASE=pathlib.Path(__file__).resolve().parent
 NAME='luci-app-tsubasa-client'
-VERSION='0.1.0-1'
+VERSION='0.1.1-1'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def tgz(mapping,dirs=False):
  b=io.BytesIO()
@@ -29,7 +29,7 @@ def main(out):
  ctl['control']=(f"""Package: {NAME}
 Version: {VERSION}
 Architecture: all
-Depends: luci-base, rpcd, uci, jshn, tsubasa-openwrt-client
+Depends: luci-base, rpcd, uci, jshn, curl, yq, tsubasa-openwrt-client (>= 310.34-4)
 Installed-Size: {sum(len(b) for b,_ in data.values())}
 Section: luci
 Priority: optional

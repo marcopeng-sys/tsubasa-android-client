@@ -7,7 +7,7 @@ ALLOWED_CONTROL={'./control','./conffiles','./files-sha256sum','./postinst','./p
 DATA={'./etc/config/'+PKG,'./etc/init.d/'+PKG,'./usr/libexec/'+PKG+'/render.sh','./usr/libexec/'+PKG+'/yamabiko','./usr/share/'+PKG+'/LICENSE','./usr/share/'+PKG+'/NOTICE','./usr/share/'+PKG+'/PROVENANCE','./usr/share/'+PKG+'/README.md','./usr/share/'+PKG+'/THIRD-PARTY-LICENSES.txt'}
 SECRET_PAT=re.compile(rb'-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[A-Z0-9]{16}|(?:password|psk)\s*[:=]\s*["\x27]?[a-fA-F0-9]{64}\b', re.I)
 for arch,(binary_sha,machine) in PIN.items():
- p=pathlib.Path('dist')/f'{PKG}_310.34-3_{arch}.ipk'
+ p=pathlib.Path('dist')/f'{PKG}_310.34-4_{arch}.ipk'
  with tarfile.open(p,'r:gz') as outer:
   assert set(outer.getnames())=={'./debian-binary','./control.tar.gz','./data.tar.gz'}
   for n,allowed in [('control',ALLOWED_CONTROL),('data',DATA)]:

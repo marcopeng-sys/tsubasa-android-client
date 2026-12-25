@@ -5,7 +5,8 @@
       "ubus": {
         "tsubasa.client": [
           "status",
-          "settings"
+          "settings",
+          "path_status"
         ]
       }
     },

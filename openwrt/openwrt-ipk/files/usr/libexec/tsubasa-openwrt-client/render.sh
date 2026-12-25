@@ -15,4 +15,4 @@ case "$udp" in 0) stream=false;; 1) stream=true;; *) exit 2;; esac
 psk="$(cat "$pskfile")"
 [ "${#psk}" -eq 64 ] || exit 3
 case "$psk" in *[!a-fA-F0-9]*) exit 3;; esac
-printf 'mode = "proxy"\nsocks-listen = "127.0.0.1:%s"\ncontrol = ""\npassword = "%s"\nexits = ["main=%s:%s"]\nactive = "main"\ntun-addr = "%s"\ntransport = "udp"\npaths = %s\n[fec]\nenabled = true\n[obfs]\nenabled = true\n[apps]\nsmart-dns = "%s"\n[route]\ndomestic = "none"\nipv6 = "block"\n[streams]\ntcp = true\nudp = %s\n' "$socks" "$psk" "$server" "$port" "$inner" "$paths" "$dns" "$stream"
+printf 'mode = "proxy"\nsocks-listen = "127.0.0.1:%s"\ncontrol = "unix:control/status.sock"\npassword = "%s"\nexits = ["main=%s:%s"]\nactive = "main"\ntun-addr = "%s"\ntransport = "udp"\npaths = %s\n[fec]\nenabled = true\n[obfs]\nenabled = true\n[apps]\nsmart-dns = "%s"\n[route]\ndomestic = "none"\nipv6 = "block"\n[streams]\ntcp = true\nudp = %s\n' "$socks" "$psk" "$server" "$port" "$inner" "$paths" "$dns" "$stream"

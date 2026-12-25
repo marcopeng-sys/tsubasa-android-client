@@ -46,6 +46,9 @@ rc,_=cmd("opkg list-installed | grep '^luci-base '",ok=False)
 if rc:
     cmd("mkdir -p /tmp/resolv.conf.d; printf 'nameserver 10.0.2.3\\n' > /tmp/resolv.conf.d/resolv.conf.auto; opkg update && opkg install luci",180)
 cmd("opkg list-installed | grep -E '^(luci-base|rpcd|uhttpd) '")
+cmd("opkg update && opkg install curl yq",180)
+cmd("curl --version | grep -F UnixSockets && yq --version")
+mark("official curl UnixSockets and yq dependencies available")
 # Test-only HTTP loopback forwarding; no public access.
 cmd("uci set uhttpd.main.redirect_https=0; uci commit uhttpd; /etc/init.d/uhttpd restart")
 # Disposable authenticated admin password in the isolated VM only.
@@ -67,14 +70,14 @@ mark("disposable VM root password configured by passwd")
 # Add a deliberately restricted login for negative ACL tests, only in the isolated VM.
 cmd("uci set rpcd.lucifixture=login; uci set rpcd.lucifixture.username=fixtureviewer; uci set rpcd.lucifixture.password='$p$root'; uci add_list rpcd.lucifixture.read=luci-app-tsubasa-client; uci commit rpcd")
 cmd("uci export network | sha256sum > /tmp/network.before; uci export firewall | sha256sum > /tmp/firewall.before; uci export dhcp | sha256sum > /tmp/dhcp.before; ip route show > /tmp/routes.before")
-cmd("wget -O /tmp/base.ipk http://10.0.2.2:18081/tsubasa-openwrt-client_310.34-3_x86_64.ipk",60)
-cmd("wget -O /tmp/luci.ipk http://10.0.2.2:18081/luci-app-tsubasa-client_0.1.0-1_all.ipk",60)
+cmd("wget -O /tmp/base.ipk http://10.0.2.2:18081/tsubasa-openwrt-client_310.34-4_x86_64.ipk",60)
+cmd("wget -O /tmp/luci.ipk http://10.0.2.2:18081/luci-app-tsubasa-client_0.1.1-1_all.ipk",60)
 cmd("opkg install /tmp/base.ipk /tmp/luci.ipk && opkg list-installed | grep -E '^(tsubasa-openwrt-client|luci-app-tsubasa-client) '",45)
 cmd("for i in $(seq 1 15); do ubus list | grep -Fxq tsubasa.client && break; sleep 1; done; ubus -v list tsubasa.client && ! pidof yamabiko")
 mark("opkg installed base and companion; custom RPC registered; no automatic client start")
 # No PSK exists yet; inspect both script stdout and direct ubus invocation. These are
 # read-only methods, invoked only inside the disposable VM. Capture both failures too.
-for method in ('status','settings'):
+for method in ('status','settings','path_status'):
  for label,command in [('script',"printf '{}' | /usr/libexec/rpcd/tsubasa.client call "+method),('ubus',"ubus call tsubasa.client "+method+" '{}'")]:
   rc,out=cmd(command,15,ok=False)
   print("RPC_DIRECT "+label+" "+method+" rc="+str(rc)+" "+out[-1800:].replace('\\r',' '),flush=True)
@@ -111,6 +114,7 @@ else:raise RuntimeError('LuCI HTTP ubus not reachable')
 assert a and a[0]==0 and a[1].get('ubus_rpc_session')
 admin=a[1]['ubus_rpc_session']
 assert_denied(ZERO,'tsubasa.client','status')
+assert_denied(ZERO,'tsubasa.client','path_status')
 assert_denied(ZERO,'tsubasa.client','set_psk',{'psk':psk})
 viewer=rpc(ZERO,'session','login',{'username':'fixtureviewer','password':lab_pw})
 assert viewer and viewer[0]==0 and viewer[1].get('ubus_rpc_session')
@@ -125,6 +129,7 @@ def positive_probe(sid,label,method):
   print('ACL_POSITIVE '+label+' '+method+' error_code='+str(e.get('code')),flush=True)
  return isinstance(r,list) and len(r)>1 and r[0]==0 and isinstance(r[1],dict) and r[1].get('ok') is True
 viewer_status=positive_probe(viewer,'viewer','status')
+assert positive_probe(viewer,'viewer','path_status')
 admin_status=positive_probe(admin,'admin','status')
 admin_settings=positive_probe(admin,'admin','settings')
 assert_denied(viewer,'tsubasa.client','set_psk',{'psk':psk})
@@ -136,13 +141,14 @@ assert viewer_status and admin_status and admin_settings, 'authorized status/set
 settings=rpc(admin,'tsubasa.client','settings'); status=rpc(admin,'tsubasa.client','status')
 assert settings[0]==0 and status[0]==0
 assert psk not in json.dumps(settings) and psk not in json.dumps(status)
+assert rpc(admin,'tsubasa.client','path_status')==[0,{'ok':True,'source':'unavailable','paths':[]}]
 mark("settings/status do not return PSK")
 
 browser_path=shutil.which('google-chrome') or shutil.which('chromium') or shutil.which('chromium-browser')
 assert browser_path, 'No installed browser'
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=browser_path,headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
- page=browser.new_page(viewport={'width':1280,'height':1000},device_scale_factor=1)
+ page=browser.new_page(viewport={'width':1280,'height':1000},device_scale_factor=1,locale='en-US')
  errs=[]; secret_response=[]; secret_console=[]
  page.on('pageerror',lambda error:errs.append(str(error)))
  page.on('console',lambda m:secret_console.append(True) if psk in m.text else None)
@@ -172,6 +178,21 @@ with sync_playwright() as pw:
  page.screenshot(path='luci-evidence/luci-dashboard-synthetic-stopped.png',full_page=True)
  page.locator('#tsb-start').click()
  expect(page.locator('#tsb-message')).to_contain_text('rejected')
+ # Actual browser local YAML import: reject, preview and explicitly load; never auto-enable.
+ page.locator('#tsb-yaml-text').fill('proxies:\n  - name: Invalid\n    type: tsubasa\n    server: 999.0.0.1\n')
+ page.get_by_role('button',name='Preview pasted YAML').click()
+ expect(page.locator('#tsb-import-note')).to_contain_text('Import rejected')
+ yaml_fixture='proxies:\n  - name: Synthetic fixture\n    type: tsubasa\n    server: 10.0.2.2\n    port: 15300\n    password: '+psk+'\n    inner: 10.9.0.2/24\n    dns: 10.9.0.1\n    paths: 4\n    udp-streams: false\n'
+ page.locator('#tsb-yaml-text').fill(yaml_fixture)
+ page.get_by_role('button',name='Preview pasted YAML').click()
+ expect(page.locator('#tsb-import-note')).to_contain_text('1 compatible Tsubasa')
+ expect(page.locator('#tsb-server')).to_have_value('')
+ page.get_by_role('button',name='Load fields for review').click()
+ expect(page.locator('#tsb-server')).to_have_value('10.0.2.2')
+ expect(page.locator('#tsb-psk')).to_have_value(psk)
+ expect(page.locator('#tsb-enabled')).not_to_be_checked()
+ cmd("test \"$(uci -q get tsubasa-openwrt-client.main.enabled)\" = 0 && test -z \"$(uci -q get tsubasa-openwrt-client.main.server)\" && ! test -f /etc/tsubasa-openwrt-client/psk && ! pidof yamabiko")
+ mark("browser YAML rejected malformed, previewed and loaded valid fixture without config write or auto-connect")
  page.locator('#tsb-enabled').check()
  page.locator('#tsb-server').fill('bad')
  page.locator('#tsb-inner').fill('10.9.0.2/24')
@@ -214,6 +235,24 @@ with sync_playwright() as pw:
  cmd("! wget -T 3 -O /tmp/direct http://198.18.0.1:18080/",15)
  cmd("wget -O /tmp/socks_probe http://10.0.2.2:18081/socks_probe && chmod 700 /tmp/socks_probe && /tmp/socks_probe",40)
  mark("browser Start -> actual loopback nonroot SOCKS TCP transfer; direct fixture blocked")
+ # Verify the live, fixed-socket native four-path RPC and browser presentation.
+ cmd("test -S /var/run/tsubasa-openwrt-client/control/status.sock && test \"$(stat -c '%a' /var/run/tsubasa-openwrt-client/control/status.sock)\" = 600 && test \"$(stat -c '%a' /var/run/tsubasa-openwrt-client/control)\" = 700 && test \"$(stat -c '%a' /var/run/tsubasa-openwrt-client/config.toml)\" = 400")
+ for attempt in range(20):
+  m=rpc(admin,'tsubasa.client','path_status')
+  assert m[0]==0 and isinstance(m[1],dict), 'path_status must return JSON object'
+  paths=m[1].get('paths',[])
+  if m[1].get('source')=='native' and len(paths)==4 and any(isinstance(x.get('rtt_ms'),int) and x['rtt_ms']>0 for x in paths): break
+  time.sleep(1)
+ else: raise AssertionError('native RTT not sampled')
+ assert set(m[1])=={'ok','source','paths'}
+ allowed={'id','active','active_in','dead','rtt_ms','sent','received','loss','loss_in'}
+ assert all(set(p)==allowed for p in paths) and len({p['id'] for p in paths})==4
+ assert psk not in json.dumps(m)
+ assert rpc(viewer,'tsubasa.client','path_status')[0]==0
+ expect(page.get_by_text('Live native Yamabiko measurements',exact=False)).to_be_visible(timeout=15000)
+ expect(page.locator('#tsubasa-client-dashboard tbody tr')).to_have_count(4)
+ mark("native Unix owner-only socket and real four-path RTT, row schema and authenticated LuCI display verified")
+
  page.screenshot(path='luci-evidence/luci-dashboard-synthetic-running.png',full_page=True)
  assert psk not in page.content()
  page.locator('#tsb-apply').click()
@@ -224,6 +263,9 @@ with sync_playwright() as pw:
  expect(page.locator('#tsb-state')).to_have_text('Stopped',timeout=30000)
  cmd("for i in $(seq 1 10); do ! pidof yamabiko && break; sleep 1; done; ! pidof yamabiko && test ! -e /var/run/tsubasa-openwrt-client/config.toml && ! netstat -lnt | grep '127.0.0.1:1089'",20)
  mark("browser Apply/Stop observed; runtime credential cleanup and service stop")
+ assert rpc(admin,'tsubasa.client','path_status')==[0,{'ok':True,'source':'unavailable','paths':[]}]
+ expect(page.get_by_text('Live native Yamabiko measurements',exact=False)).to_have_count(0,timeout=15000)
+ mark("stopped path telemetry unavailable, not stale")
  assert not secret_response and not secret_console and not any(psk in x for x in errs)
  browser.close()
 cmd("test \"$(uci export network | sha256sum)\" = \"$(cat /tmp/network.before)\" && test \"$(uci export firewall | sha256sum)\" = \"$(cat /tmp/firewall.before)\" && test \"$(uci export dhcp | sha256sum)\" = \"$(cat /tmp/dhcp.before)\" && test \"$(ip route show)\" = \"$(cat /tmp/routes.before)\"")

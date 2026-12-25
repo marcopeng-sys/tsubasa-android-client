@@ -40,7 +40,7 @@ cmd("cat /etc/openwrt_release; opkg print-architecture; grep -F \"DISTRIB_RELEAS
 mark("actual OpenWrt 24.10.1 x86_64 boot")
 # Isolated VM LAN host bridge; never changes user's router.
 cmd("for i in $(seq 1 40); do ip link show br-lan >/dev/null 2>&1 && break; sleep 1; done; ip link show; if ip link show br-lan >/dev/null 2>&1; then dev=br-lan; else dev=eth0; fi; ip link set \"$dev\" up && ip addr add 10.0.2.15/24 dev \"$dev\" && ip route replace default via 10.0.2.2 dev \"$dev\"",55)
-cmd("wget -O /tmp/pkg.ipk http://10.0.2.2:18081/tsubasa-openwrt-client_310.34-3_x86_64.ipk",60)
+cmd("wget -O /tmp/pkg.ipk http://10.0.2.2:18081/tsubasa-openwrt-client_310.34-4_x86_64.ipk",60)
 cmd("uci export network | sha256sum > /tmp/network.before; uci export firewall | sha256sum > /tmp/firewall.before; uci export dhcp | sha256sum > /tmp/dhcp.before; ip route show > /tmp/routes.before")
 cmd("opkg install /tmp/pkg.ipk && opkg list-installed | grep '^tsubasa-openwrt-client ' && id tsubasa-openwrt-client")
 cmd("test \"$(uci -q get tsubasa-openwrt-client.main.enabled)\" = 0 && test \"$(uci -q get tsubasa-openwrt-client.main.server)\" = \"\" && test \"$(uci -q get tsubasa-openwrt-client.main.inner)\" = \"\" && test \"$(uci -q get tsubasa-openwrt-client.main.dns)\" = \"\"")
@@ -54,7 +54,7 @@ mark("missing protected PSK fails closed")
 # Deterministic synthetic PSK ONLY, not user data. Fixture never reaches production.
 psk=hashlib.sha256(b"Tsubasa OpenWrt alpha synthetic fixture").hexdigest()
 cmd("umask 077; printf '%s\\n' '"+psk+"' >/etc/tsubasa-openwrt-client/psk; chmod 600 /etc/tsubasa-openwrt-client/psk; /etc/init.d/tsubasa-openwrt-client start")
-cmd("for i in $(seq 1 20); do netstat -lnt | grep -q '127.0.0.1:1089' && break; sleep 1; done; netstat -lnt | grep '127.0.0.1:1089' && ! netstat -lnt | grep -E '0.0.0.0:1089|:::1089' && pidof yamabiko && test \"$(ls -ldn /var/run/tsubasa-openwrt-client/config.toml | awk '{print $1\":\"$3}')\" = -rw-r-----:0",30)
+cmd("for i in $(seq 1 20); do netstat -lnt | grep -q '127.0.0.1:1089' && break; sleep 1; done; netstat -lnt | grep '127.0.0.1:1089' && ! netstat -lnt | grep -E '0.0.0.0:1089|:::1089' && pidof yamabiko && test \"$(ls -ldn /var/run/tsubasa-openwrt-client/config.toml | awk '{print $1\":\"$3}')\" = -r--------:\"$(id -u tsubasa-openwrt-client)\"",30)
 cmd("p=$(pidof yamabiko); test \"$(awk '$1==\"Uid:\" {print $2}' /proc/$p/status)\" = \"$(id -u tsubasa-openwrt-client)\"")
 mark("procd service started dedicated non-root UID, loopback only and protected runtime config")
 cmd("! wget -T 3 -O /tmp/direct http://198.18.0.1:18080/ && test \"$(uci -q get tsubasa-openwrt-client.main.enabled)\" = 1",15)
