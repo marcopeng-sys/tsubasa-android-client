@@ -242,13 +242,20 @@ with sync_playwright() as pw:
  cmd("d=/var/run/tsubasa-openwrt-client; test \"$(ls -ldn $d/control/status.sock | awk '{print $1\":\"$3}')\" = \"srw-------:$(id -u tsubasa-openwrt-client)\"")
  cmd("d=/var/run/tsubasa-openwrt-client; test \"$(ls -ldn $d/control | awk '{print $1\":\"$3}')\" = \"drwx------:$(id -u tsubasa-openwrt-client)\"")
  cmd("d=/var/run/tsubasa-openwrt-client; test \"$(ls -ldn $d/config.toml | awk '{print $1\":\"$3}')\" = \"-r--------:$(id -u tsubasa-openwrt-client)\"")
- for attempt in range(20):
+ # Compare actual core status through the same socket to the confined RPC projection.
+ rc, native_diag = cmd("curl -q -fsS --unix-socket /var/run/tsubasa-openwrt-client/control/status.sock --max-time 3 http://localhost/status | yq -p=json -o=json -I=0 '.paths | map({\"id\": .id, \"rtt_ms\": .rtt_ms, \"sent\": .sent, \"received\": .received, \"active\": .active, \"dead\": .dead})' -",15,ok=False)
+ print("NATIVE_PROJECTION_DIAG",rc,native_diag[-1800:],flush=True)
+ for attempt in range(25):
   m=rpc(admin,'tsubasa.client','path_status')
   assert m[0]==0 and isinstance(m[1],dict), 'path_status must return JSON object'
   paths=m[1].get('paths',[])
-  if m[1].get('source')=='native' and len(paths)==4 and any(isinstance(x.get('rtt_ms'),int) and x['rtt_ms']>0 for x in paths): break
+  if attempt in (0,24):
+   print("NATIVE_RPC_DIAG", json.dumps({"ok": m[1].get("ok"),"source":m[1].get("source"),"paths":[{k:p.get(k) for k in ("id","rtt_ms","sent","received","active","dead")} for p in paths]}),flush=True)
+  # Millisecond resolution may report valid 0ms on the isolated loopback fixture.
+  # Still require actual sampled activity, four unique rows and numeric native RTT.
+  if m[1].get('source')=='native' and len(paths)==4 and any(type(x.get('rtt_ms')) is int and x['rtt_ms']>=0 and type(x.get('sent')) is int and x['sent']>0 and type(x.get('received')) is int and x['received']>0 for x in paths): break
   time.sleep(1)
- else: raise AssertionError('native RTT not sampled')
+ else: raise AssertionError('native RTT and actual packet activity not sampled')
  assert set(m[1])=={'ok','source','paths'}
  allowed={'id','active','active_in','dead','rtt_ms','sent','received','loss','loss_in'}
  assert all(set(p)==allowed for p in paths) and len({p['id'] for p in paths})==4
