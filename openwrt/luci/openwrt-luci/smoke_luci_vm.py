@@ -238,7 +238,10 @@ with sync_playwright() as pw:
  cmd("wget -O /tmp/socks_probe http://10.0.2.2:18081/socks_probe && chmod 700 /tmp/socks_probe && /tmp/socks_probe",40)
  mark("browser Start -> actual loopback nonroot SOCKS TCP transfer; direct fixture blocked")
  # Verify the live, fixed-socket native four-path RPC and browser presentation.
- cmd("test -S /var/run/tsubasa-openwrt-client/control/status.sock && ls -ldn /var/run/tsubasa-openwrt-client/control/status.sock /var/run/tsubasa-openwrt-client/control /var/run/tsubasa-openwrt-client/config.toml && test \"$(ls -ldn /var/run/tsubasa-openwrt-client/control/status.sock | awk '{print $1}')\" = srw------- && test \"$(ls -ldn /var/run/tsubasa-openwrt-client/control | awk '{print $1}')\" = drwx------ && test \"$(ls -ldn /var/run/tsubasa-openwrt-client/config.toml | awk '{print $1}')\" = -r--------")
+ cmd("d=/var/run/tsubasa-openwrt-client; test -S $d/control/status.sock && ls -ldn $d/control/status.sock $d/control $d/config.toml")
+ cmd("d=/var/run/tsubasa-openwrt-client; test \"$(ls -ldn $d/control/status.sock | awk '{print $1\":\"$3}')\" = \"srw-------:$(id -u tsubasa-openwrt-client)\"")
+ cmd("d=/var/run/tsubasa-openwrt-client; test \"$(ls -ldn $d/control | awk '{print $1\":\"$3}')\" = \"drwx------:$(id -u tsubasa-openwrt-client)\"")
+ cmd("d=/var/run/tsubasa-openwrt-client; test \"$(ls -ldn $d/config.toml | awk '{print $1\":\"$3}')\" = \"-r--------:$(id -u tsubasa-openwrt-client)\"")
  for attempt in range(20):
   m=rpc(admin,'tsubasa.client','path_status')
   assert m[0]==0 and isinstance(m[1],dict), 'path_status must return JSON object'
