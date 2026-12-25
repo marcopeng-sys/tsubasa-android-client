@@ -41,14 +41,16 @@ from playwright.sync_api import sync_playwright,expect
 cmd("cat /etc/openwrt_release; opkg print-architecture; grep -F \"DISTRIB_RELEASE='24.10.1'\" /etc/openwrt_release")
 mark("OpenWrt 24.10.1 x86_64 boot")
 cmd("for i in $(seq 1 40); do ip link show br-lan >/dev/null 2>&1 && break; sleep 1; done; if ip link show br-lan >/dev/null 2>&1; then dev=br-lan; else dev=eth0; fi; ip link set \"$dev\" up && ip addr add 10.0.2.15/24 dev \"$dev\" && ip route replace default via 10.0.2.2 dev \"$dev\"",55)
-# Install only official signed feeds if stock stable image omits LuCI.
-rc,_=cmd("opkg list-installed | grep '^luci-base '",ok=False)
-if rc:
-    cmd("mkdir -p /tmp/resolv.conf.d; printf 'nameserver 10.0.2.3\\n' > /tmp/resolv.conf.d/resolv.conf.auto; opkg update && opkg install luci",180)
+# Pinned image already includes LuCI; its guest has no external feed access.
 cmd("opkg list-installed | grep -E '^(luci-base|rpcd|uhttpd) '")
-cmd("opkg update && opkg install curl yq",180)
-cmd("curl --version | grep -F UnixSockets && yq --version")
-mark("official curl UnixSockets and yq dependencies available")
+# Runner downloads only signed official package lists and dependency closure.
+# The disposable guest independently verifies the original feed signatures.
+cmd("grep -Eq '^option[[:space:]]+check_signature' /etc/opkg.conf && cp /etc/opkg/distfeeds.conf /tmp/alpha2-distfeeds.before && printf 'src/gz alpha2_base http://10.0.2.2:18081/feeds/base\\nsrc/gz alpha2_packages http://10.0.2.2:18081/feeds/packages\\n' >/etc/opkg/distfeeds.conf")
+rc,out=cmd("opkg update",120)
+assert out.count("Signature check passed.")>=2, "Guest did not verify both official feed signatures"
+cmd("opkg install curl yq",120)
+cmd("curl --version | grep -F UnixSockets && yq --version && grep -Eq '^option[[:space:]]+check_signature' /etc/opkg.conf")
+mark("guest verified signed offline package feeds, curl UnixSockets and yq dependencies")
 # Test-only HTTP loopback forwarding; no public access.
 cmd("uci set uhttpd.main.redirect_https=0; uci commit uhttpd; /etc/init.d/uhttpd restart")
 # Disposable authenticated admin password in the isolated VM only.

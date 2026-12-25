@@ -76,6 +76,7 @@ jobs:
           sudo ip addr add 198.18.0.1/32 dev lo
           sudo iptables -I OUTPUT -d 198.18.0.1 -p tcp --dport 18080 -m owner ! --uid-owner 0 -j REJECT
           sudo python3 -m http.server 18080 --bind 198.18.0.1 --directory fixture >luci-evidence/http-fixture.log 2>&1 & hp=$!
+          python3 prepare_vm_feeds.py dist/feeds | tee luci-evidence/feed-stage.txt
           python3 -m http.server 18081 --bind 127.0.0.1 --directory dist >luci-evidence/ipk-transfer.log 2>&1 & dp=$!
           sudo --preserve-env=TSUBASA_PASSWORD "$server" -mode server -listen 127.0.0.1:15300 -tun tsbipk0 -tun-addr 10.9.0.1/24 -fec -obfs -streams -gateway=false >luci-evidence/server.log 2>&1 & sp=$!
           sock="$RUNNER_TEMP/openwrt-serial.sock"
