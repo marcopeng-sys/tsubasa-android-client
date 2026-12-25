@@ -63,9 +63,7 @@ jobs:
           test -s input/openwrt.img
           file input/openwrt.img | tee luci-evidence/openwrt-image-file.txt
           grep -Fq "DOS/MBR boot sector" luci-evidence/openwrt-image-file.txt
-          curl -fsSL --max-time 30 https://api.github.com/repos/AFK-in-RL/tsubasa/releases?per_page=100 > input/releases.json
-          server_url=$(python3 -c 'import json; a=[a for r in json.load(open("input/releases.json")) for a in r["assets"] if a["name"]=="tsubasa-310.34-linux-amd64.tar.gz" and a.get("digest")=="sha256:87b4f806264790dadaeedad9dcbf9487d030bc99ab29b43a58f0e0d73bc1889b"]; assert len(a)==1; print(a[0]["browser_download_url"])')
-          curl -fL --max-time 90 "$server_url" -o input/server.tar.gz
+          curl -fL --max-time 90 https://github.com/AFK-in-RL/tsubasa/releases/download/v310.34/tsubasa-310.34-linux-amd64.tar.gz -o input/server.tar.gz
           echo '87b4f806264790dadaeedad9dcbf9487d030bc99ab29b43a58f0e0d73bc1889b  input/server.tar.gz' | sha256sum -c -
           mkdir -p input/server fixture
           tar -xzf input/server.tar.gz -C input/server
